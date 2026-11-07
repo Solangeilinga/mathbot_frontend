@@ -196,7 +196,7 @@ export default function ExerciseAnalyzer({ chapter, user, showToast, onXPUpdate 
         <div className="ea-header-icon">🔍</div>
         <div>
           <h2 className="ea-title">Analyse d'exercice</h2>
-          <p className="ea-subtitle">Upload une photo ou tape ton exercice — MathBot l'explique et te fait pratiquer</p>
+          <p className="ea-subtitle">Envoie une photo ou tape ton exercice : MathBot l'explique et te fait pratiquer</p>
         </div>
       </div>
 

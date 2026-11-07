@@ -10,8 +10,8 @@ export default function LoginPage({ onLogin, onRegister, error, loading }) {
         <div className="login-logo">
           <span className="login-owl">🦉</span>
           <div>
-            <div className="login-logo-text"><span className="gold">BEPC</span>Math AI</div>
-            <div className="login-logo-sub">Tuteur IA — Burkina Faso</div>
+            <div className="login-logo-text"><span className="gold">MathBot</span></div>
+            <div className="login-logo-sub">Tuteur IA de maths pour le BEPC · Burkina Faso</div>
           </div>
         </div>
         <div className="login-tabs">

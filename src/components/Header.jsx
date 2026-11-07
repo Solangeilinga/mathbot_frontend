@@ -7,7 +7,7 @@ export default function Header({ xp, user, onLogout }) {
 
   return (
     <header className="header">
-      {/* Logo — MathBot (plus BEPCMath AI) */}
+      {/* Logo MathBot */}
       <div className="header-logo">
         <span className="header-owl">🦉</span>
         <span className="header-brand">MathBot</span>
