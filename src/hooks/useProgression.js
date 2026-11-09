@@ -2,13 +2,14 @@
 import { useState, useEffect, useCallback } from "react";
 import { progressionAPI } from "../utils/api";
 
+// Seuls les chapitres du programme officiel sont affichés (les anciennes lignes
+// "Probabilités" de comptes existants sont ignorées).
 const CHAPTER_META = {
-  Probabilités:  { sub: "Événements, tirage" },
-  Géométrie:     { sub: "Triangles, cercles" },
-  Algèbre:       { sub: "Équations, systèmes" },
-  Fonctions:     { sub: "Affines, représentation" },
-  Statistiques:  { sub: "Moyenne, médiane" },
+  Algèbre:       { sub: "Racines, polynômes, équations" },
+  Fonctions:     { sub: "Applications, droites" },
+  Géométrie:     { sub: "Vecteurs, Thalès, cercles" },
   Trigonométrie: { sub: "Sin, Cos, Tan" },
+  Statistiques:  { sub: "Classes, moyenne, histogramme" },
   Mixte:         { sub: "Sujets BEPC complets", label: "Examens blancs" },
 };
 
@@ -45,12 +46,13 @@ export function useProgression(userId) {
 
   // Enrichit les chapitres avec meta + badge — avec vérification que c'est bien un tableau
   const chapitresRaw = progression?.chapitres;
-  const chapitres = Array.isArray(chapitresRaw) 
-    ? chapitresRaw.map((ch) => {
-        const meta = CHAPTER_META[ch.chapitre] || { sub: "" };
-        const { badge, badgeClass, color } = getBadge(ch.score);
-        return { ...ch, name: ch.chapitre, ...meta, badge, badgeClass, color };
-      })
+  const chapitres = Array.isArray(chapitresRaw)
+    ? chapitresRaw
+        .filter((ch) => CHAPTER_META[ch.chapitre])
+        .map((ch) => {
+          const { badge, badgeClass, color } = getBadge(ch.score);
+          return { ...ch, name: ch.chapitre, ...CHAPTER_META[ch.chapitre], badge, badgeClass, color };
+        })
     : [];
 
   // Stats calculées depuis les vraies données

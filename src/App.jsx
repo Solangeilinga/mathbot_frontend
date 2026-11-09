@@ -13,7 +13,7 @@ import { useAuth } from "./hooks/useAuth";
 
 export default function App() {
   const [activePage, setActivePage] = useState("dashboard");
-  const [currentChapter, setCurrentChapter] = useState("Probabilités");
+  const [currentChapter, setCurrentChapter] = useState("Algèbre");
   const [currentExamSession, setCurrentExamSession] = useState("2025");
   const { toast, showToast } = useToast();
   const { user, authError, authLoading, login, register, logout, updateXP } = useAuth();

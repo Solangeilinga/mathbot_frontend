@@ -1,9 +1,6 @@
 import MemoryCard from "./MemoryCard";
 
-const CHAPTERS_ORDER = [
-  "Probabilités", "Géométrie", "Algèbre",
-  "Fonctions", "Statistiques", "Trigonométrie",
-];
+const CHAPTERS_ORDER = ["Algèbre", "Fonctions", "Géométrie", "Trigonométrie", "Statistiques"];
 
 export default function Sidebar({ currentChapter, setCurrentChapter, showToast, user, chapitres }) {
   // Filtre strict — jamais "undefined" affiché

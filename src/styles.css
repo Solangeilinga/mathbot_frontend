@@ -178,6 +178,8 @@ body { font-family: "Sora", sans-serif; background: var(--bg); color: var(--text
 .tutor-concept { color:white; font-size:13px; font-weight:700; margin-bottom:8px; }
 .tutor-steps { display:flex; flex-direction:column; gap:5px; }
 .tutor-step { display:flex; align-items:center; gap:8px; color:rgba(255,255,255,.8); font-size:11px; opacity:0; animation:step-in .4s ease forwards; }
+.tutor-next { margin-top:8px; padding:4px 10px; border-radius:6px; border:1px solid var(--border); background:transparent; color:var(--text-muted); font-family:"Sora",sans-serif; font-size:11px; cursor:pointer; transition:.2s; -webkit-tap-highlight-color:transparent; }
+.tutor-next:hover { border-color:var(--gold); color:var(--gold); }
 .tutor-step-num { width:18px; height:18px; border-radius:50%; background:var(--gold); color:#0e1018; font-size:9px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
 .chap-stats { display:flex; flex-direction:row; gap:10px; border-left:1px solid var(--border); padding-left:14px; flex-shrink:0; }
 .chap-stat { text-align:center; }

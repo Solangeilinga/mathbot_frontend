@@ -38,6 +38,11 @@ export function cleanMath(input) {
   const dropped = new Set(["left", "right", "displaystyle", "textstyle"]);
   s = s.replace(/\\([A-Za-z]+)/g, (_, name) => symbols[name] ?? (dropped.has(name) ? "" : name));
 
+  // "sqrt(52)" / "sqrt5" écrits en toutes lettres, sans antislash
+  s = s
+    .replace(/(?<![A-Za-z])sqrt\s*\(([^()]*)\)/g, (_, a) => `√${wrap(a)}`)
+    .replace(/(?<![A-Za-z])sqrt\s*([0-9]+(?:[.,][0-9]+)?|[a-z])(?![A-Za-z])/g, "√$1");
+
   s = s
     .replace(/\\[()[\]]/g, "")
     .replace(/\$\$?([^$\n]+)\$\$?/g, "$1")

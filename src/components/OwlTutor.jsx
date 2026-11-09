@@ -1,13 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 
-const CHAPTER_STEPS = {
-  Probabilités:  { concept: "Probabilité d'un événement", steps: ["P(A) = cas favorables / cas totaux", "Valeurs de 0 (impossible) à 1 (certain)", "P(cœur) = 13/52 = 1/4"] },
-  Géométrie:     { concept: "Théorème de Pythagore",      steps: ["BC² = AB² + AC²", "L'hypoténuse est opposée à l'angle droit", "Vérifier : plus grand côté = hypoténuse"] },
-  Algèbre:       { concept: "Résolution d'équations",     steps: ["Isoler x d'un côté", "Même opération des deux côtés", "2x + 3 = 7 → x = 2 ✓"] },
-  Fonctions:     { concept: "Fonctions affines",           steps: ["f(x) = ax + b est une droite", "a = pente, b = ordonnée à l'origine", "Tracer 2 points pour la droite"] },
-  Statistiques:  { concept: "Moyenne et fréquences",      steps: ["Moyenne = Σ(xi×ni)/Σni", "Médiane = valeur centrale ordonnée", "Mode = valeur la plus fréquente"] },
-  Trigonométrie: { concept: "Sin, Cos et Tan",             steps: ["sin(α)=opposé/hypoténuse", "cos(α)=adjacent/hypoténuse", "Mémo : SOH-CAH-TOA"] },
-};
+import { NOTIONS } from "../data/notions";
+
+const notionsOf = (chapter) => NOTIONS[chapter] || NOTIONS.Algèbre;
+const randomIndex = (chapter) => Math.floor(Math.random() * notionsOf(chapter).length);
 
 export default function OwlTutor({ chapter, chapitres, isTalking }) {
   const svgRef      = useRef(null);
@@ -23,7 +19,10 @@ export default function OwlTutor({ chapter, chapitres, isTalking }) {
   const talkTimer   = useRef(null);
   const lookTimer   = useRef(null);
 
-  const data     = CHAPTER_STEPS[chapter] || CHAPTER_STEPS["Probabilités"];
+  const [notionIdx, setNotionIdx] = useState(() => randomIndex(chapter));
+  useEffect(() => { setNotionIdx(randomIndex(chapter)); }, [chapter]);
+  const notions  = notionsOf(chapter);
+  const data     = notions[notionIdx % notions.length];
   const chapData = chapitres?.find(c => c.name === chapter);
   const score    = chapData?.score    ?? 0;
   const exercices = chapData?.exercices ?? 0;
@@ -266,7 +265,7 @@ export default function OwlTutor({ chapter, chapitres, isTalking }) {
             {isTalking ? "🔊 En train de parler" : `Notion clé — ${chapter}`}
           </div>
           <h2 className="tutor-concept">{data.concept}</h2>
-          <div className="tutor-steps">
+          <div className="tutor-steps" key={`${chapter}-${notionIdx}`}>
             {data.steps.map((s, i) => (
               <div key={i} className="tutor-step" style={{ animationDelay: `${0.1 + i * 0.3}s` }}>
                 <span className="tutor-step-num">{i + 1}</span>
@@ -274,6 +273,11 @@ export default function OwlTutor({ chapter, chapitres, isTalking }) {
               </div>
             ))}
           </div>
+          {notions.length > 1 && (
+            <button type="button" className="tutor-next" onClick={() => setNotionIdx((i) => (i + 1) % notions.length)}>
+              ↻ Autre notion
+            </button>
+          )}
         </div>
 
         {/* ── Stats ── */}
