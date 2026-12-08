@@ -117,7 +117,7 @@ export function parseExamSubject(rawText = "") {
     if (isExerciseHeading(line)) {
       flushQuestion();
       const part = ensurePart();
-      currentExercise = { title: line, questions: [] };
+      currentExercise = { title: line, questions: [], instructions: [] };
       currentSection = null;
       part.exercises.push(currentExercise);
       continue;
@@ -148,6 +148,7 @@ export function parseExamSubject(rawText = "") {
         optionCandidates: [],
         partTitle: currentPart?.title || "Sujet",
         groupTitle: currentExercise?.title || currentSection?.title || null,
+        groupInstructions: currentExercise?.instructions || [],
         partInstructions: currentPart?.instructions || [],
       };
       continue;
@@ -172,7 +173,7 @@ export function parseExamSubject(rawText = "") {
     } else if (!currentPart) {
       preamble.push(line);
     } else if (currentExercise) {
-      currentExercise.title += `\n${line}`;
+      currentExercise.instructions.push(line);
     } else {
       const lastSection = currentPart.sections[currentPart.sections.length - 1];
       if (lastSection) lastSection.title += `\n${line}`;
