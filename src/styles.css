@@ -1545,3 +1545,32 @@ button, .chapter-card, .sidebar-item, .annale-item { transition-duration:.2s; }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
 }
+
+/* Dashboard — éléments de la nouvelle hiérarchie */
+.dash-hero { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; margin-bottom:22px; }
+.dash-hero .section-title { margin-bottom:10px; }
+.dash-hero .dash-sub { max-width:570px; margin:8px 0 0; }
+.dash-level-pill { display:flex; align-items:center; gap:8px; flex-shrink:0; padding:9px 13px; border-radius:999px; color:var(--gold-light); background:var(--gold-soft); border:1px solid var(--gold-line); font-size:11px; font-weight:600; }
+.dash-level-pill strong { padding-left:8px; border-left:1px solid var(--gold-line); }
+.dash-section-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-bottom:14px; }
+.dash-section-heading .section-title { margin-bottom:5px; }
+.dash-section-title { font-size:17px; letter-spacing:-.035em; }
+.dash-text-action { border:0; background:transparent; color:var(--gold-light); font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap; padding:7px 0; }
+.dash-text-action:hover { color:white; }
+.chapter-card { display:flex; flex-direction:column; align-items:stretch; gap:0; animation:slide-up .45s both; }
+.chapter-card-topline { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+.chapter-icon { display:grid; place-items:center; width:34px; height:34px; border-radius:11px; color:var(--gold-light); background:var(--gold-soft); border:1px solid var(--gold-line); font-size:16px; font-weight:800; }
+.chapter-open { color:var(--text-muted); font-size:14px; transition:transform .2s,color .2s; }
+.chapter-card:hover .chapter-open { color:var(--gold-light); transform:translate(2px,-2px); }
+.chapter-card .chapter-name, .chapter-card .chapter-sub, .chapter-card .progress-bar, .chapter-card .chapter-footer { display:block; }
+.chapter-card .chapter-sub { flex:1; }
+.chapter-card .progress-bar { width:100%; }
+.chapter-card .chapter-footer { display:flex; }
+.leaderboard-card { min-width:0; }
+.sidebar-item { width:100%; border:1px solid transparent; background:transparent; font-family:inherit; text-align:left; }
+@media (max-width:640px) {
+  .dash-hero { display:block; }
+  .dash-level-pill { display:inline-flex; margin-top:12px; }
+  .dash-section-heading { align-items:flex-start; }
+  .dash-section-title { font-size:15px; }
+}
