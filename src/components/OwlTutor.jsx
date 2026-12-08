@@ -16,8 +16,10 @@ export default function OwlTutor({ chapter, chapitres, isTalking }) {
 
   const floatAnim   = useRef(null);
   const blinkTimer  = useRef(null);
+  const blinkCloseTimer = useRef(null);
   const talkTimer   = useRef(null);
   const lookTimer   = useRef(null);
+  const lookReturnTimer = useRef(null);
 
   const [notionIdx, setNotionIdx] = useState(() => randomIndex(chapter));
   useEffect(() => { setNotionIdx(randomIndex(chapter)); }, [chapter]);
@@ -47,6 +49,7 @@ export default function OwlTutor({ chapter, chapitres, isTalking }) {
 
   // ── Clignement naturel aléatoire ────────────────────────────────────────────
   useEffect(() => {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const scheduleBlink = () => {
       const delay = 2500 + Math.random() * 4000; // entre 2.5s et 6.5s
       blinkTimer.current = setTimeout(() => {
@@ -60,7 +63,7 @@ export default function OwlTutor({ chapter, chapitres, isTalking }) {
         if (!ref.current) return;
         ref.current.style.transition = "transform 60ms ease-in";
         ref.current.style.transform = "scaleY(1)"; // paupière fermée
-        setTimeout(() => {
+        blinkCloseTimer.current = setTimeout(() => {
           if (!ref.current) return;
           ref.current.style.transition = "transform 100ms ease-out";
           ref.current.style.transform = "scaleY(0)"; // ouverte
@@ -69,11 +72,15 @@ export default function OwlTutor({ chapter, chapitres, isTalking }) {
     };
 
     scheduleBlink();
-    return () => clearTimeout(blinkTimer.current);
+    return () => {
+      clearTimeout(blinkTimer.current);
+      clearTimeout(blinkCloseTimer.current);
+    };
   }, []);
 
   // ── Mouvement des yeux (regard aléatoire) ──────────────────────────────────
   useEffect(() => {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     const scheduleLook = () => {
       const delay = 1500 + Math.random() * 3000;
       lookTimer.current = setTimeout(() => {
@@ -84,7 +91,7 @@ export default function OwlTutor({ chapter, chapitres, isTalking }) {
           ref.current.style.transition = "transform 200ms ease";
           ref.current.style.transform = `translate(${dx}px, ${dy}px)`;
           // Retour au centre après 600ms
-          setTimeout(() => {
+          lookReturnTimer.current = setTimeout(() => {
             if (!ref.current) return;
             ref.current.style.transition = "transform 300ms ease";
             ref.current.style.transform = "translate(0, 0)";
@@ -94,7 +101,10 @@ export default function OwlTutor({ chapter, chapitres, isTalking }) {
       }, delay);
     };
     scheduleLook();
-    return () => clearTimeout(lookTimer.current);
+    return () => {
+      clearTimeout(lookTimer.current);
+      clearTimeout(lookReturnTimer.current);
+    };
   }, []);
 
   // ── Animation bouche (parole) ──────────────────────────────────────────────
@@ -138,13 +148,14 @@ export default function OwlTutor({ chapter, chapitres, isTalking }) {
       <div className="tutor-content">
 
         {/* ── Hibou SVG animé ── */}
-        <div className="owl-container" ref={svgRef}>
+        <div className="owl-container" ref={svgRef} role="img" aria-label={isTalking ? "Le hibou MathBot parle" : "Le hibou tuteur MathBot"}>
           <svg
             ref={bodyRef}
             className="owl-svg"
             viewBox="0 0 120 130"
             fill="none"
             xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
             style={{ width: "100%", height: "100%", transformOrigin: "60px 75px", willChange: "transform" }}
           >
             <defs>
