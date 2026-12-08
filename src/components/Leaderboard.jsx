@@ -17,13 +17,19 @@ export default function Leaderboard({ currentUser }) {
   if (error) return null;
 
   return (
-    <div className="leaderboard-card">
-      <div className="leaderboard-title">🏆 Classement — Top 10</div>
+    <section className="leaderboard-card" aria-labelledby="leaderboard-heading">
+      <div className="leaderboard-heading-row">
+        <div>
+          <p className="section-title">DÉFI COLLECTIF</p>
+          <h2 className="leaderboard-title" id="leaderboard-heading">🏆 Classement</h2>
+        </div>
+        <span className="leaderboard-top-label">TOP 10</span>
+      </div>
 
       {!entries ? (
-        <div className="dash-loading">Chargement du classement...</div>
+        <div className="dash-loading" role="status">Chargement du classement...</div>
       ) : entries.length === 0 ? (
-        <p className="dash-empty">Personne pour l'instant — sois le premier à gagner de l'XP !</p>
+        <p className="dash-empty">Le classement est encore vide. Lance-toi et sois le premier à gagner de l’XP !</p>
       ) : (
         <div className="leaderboard-list">
           {entries.map((entry, i) => {
@@ -31,8 +37,8 @@ export default function Leaderboard({ currentUser }) {
             const prenom = entry.prenom && entry.prenom !== "undefined" ? entry.prenom : "Élève";
             const nomInitiale = entry.nom && entry.nom !== "undefined" ? `${entry.nom[0]}.` : "";
             return (
-              <div key={entry.id || i} className={`leaderboard-row ${isMe ? "me" : ""}`}>
-                <span className="leaderboard-rank">{MEDALS[i] || `${i + 1}.`}</span>
+              <div key={entry.id || i} className={`leaderboard-row ${isMe ? "me" : ""} ${i < 3 ? "podium-row" : ""}`} aria-label={`Position ${i + 1}, ${prenom} ${entry.xp} points XP`}>
+                <span className={`leaderboard-rank rank-${i + 1}`}>{MEDALS[i] || `${i + 1}.`}</span>
                 <span className="leaderboard-name">
                   {prenom} {nomInitiale}
                   {isMe && <span className="leaderboard-you"> (toi)</span>}
@@ -44,6 +50,6 @@ export default function Leaderboard({ currentUser }) {
           })}
         </div>
       )}
-    </div>
+    </section>
   );
 }

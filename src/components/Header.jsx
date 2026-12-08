@@ -25,7 +25,7 @@ export default function Header({ xp, user, onLogout }) {
         </div>
 
         {onLogout && (
-          <button className="logout-btn" onClick={onLogout} title="Déconnexion">⎋</button>
+          <button className="logout-btn" type="button" onClick={onLogout} title="Déconnexion" aria-label="Se déconnecter">⎋</button>
         )}
       </div>
     </header>

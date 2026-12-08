@@ -167,7 +167,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
   if (error) return (
     <div className="exam-error">
       <p>❌ {error}</p>
-      <button className="btn-secondary" onClick={onExit}>← Retour</button>
+      <button type="button" className="btn-secondary" onClick={onExit}>← Retour</button>
     </div>
   );
 
@@ -226,7 +226,9 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
             <div className="exam-nav-title">Questions</div>
             <div className="exam-nav-grid">
               {questions.map((q, i) => (
-                <button key={q.id}
+                <button type="button" key={q.id}
+                  aria-label={`Aller à la question ${i + 1}`}
+                  aria-current={i === currentQ ? "step" : undefined}
                   className={`exam-nav-btn ${i === currentQ ? "current" : ""} ${answers[q.id] ? "answered" : ""}`}
                   onClick={() => setCurrentQ(i)}
                 >{i + 1}</button>
@@ -268,6 +270,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
           <div className="exam-freetext-answer">
             <h3>Vos réponses</h3>
             <textarea
+              aria-label="Rédige tes réponses ici"
               className="answer-textarea"
               value={freeText}
               onChange={e => setFreeText(e.target.value)}
@@ -287,6 +290,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
             : answered === totalQ && totalQ > 0 ? "✅ Tout répondu !" : ""}
         </span>
         <button
+          type="button"
           className="btn-finish"
           onClick={doSubmit}
           disabled={aiCorrecting || (totalQ > 0 ? answered === 0 : !freeText.trim())}
@@ -309,7 +313,7 @@ function QuestionCard({ question, index, total, selected, onSelect, onPrev, onNe
       <p className="question-text">{question.text}</p>
       <div className="options-list">
         {question.options.map(opt => (
-          <button key={opt.letter}
+          <button type="button" key={opt.letter}
             className={`option-card ${selected === opt.letter ? "selected" : ""}`}
             onClick={() => onSelect(opt.letter)}
           >
@@ -320,13 +324,13 @@ function QuestionCard({ question, index, total, selected, onSelect, onPrev, onNe
         ))}
       </div>
       <div className="q-nav">
-        <button className="btn-q-nav" onClick={onPrev} disabled={index === 0}>← Préc.</button>
+        <button type="button" className="btn-q-nav" onClick={onPrev} disabled={index === 0}>← Préc.</button>
         <div className="q-dots">
           {Array.from({ length: Math.min(total, 12) }, (_, i) => (
             <span key={i} className={`q-dot ${i === index ? "active" : ""} ${i < index ? "done" : ""}`} />
           ))}
         </div>
-        <button className="btn-q-nav right" onClick={onNext} disabled={index === total - 1}>Suiv. →</button>
+        <button type="button" className="btn-q-nav right" onClick={onNext} disabled={index === total - 1}>Suiv. →</button>
       </div>
     </div>
   );
@@ -435,8 +439,8 @@ function ResultsPage({ results, aiNote, aiCorrecting, onRetry, onExit }) {
         )}
 
         <div className="results-actions">
-          <button className="btn-retry" onClick={onRetry}>🔄 Recommencer</button>
-          <button className="btn-back"  onClick={onExit}>← Retour aux annales</button>
+          <button type="button" className="btn-retry" onClick={onRetry}>🔄 Recommencer</button>
+          <button type="button" className="btn-back"  onClick={onExit}>← Retour aux annales</button>
         </div>
       </div>
     </div>

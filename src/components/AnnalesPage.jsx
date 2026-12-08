@@ -42,15 +42,10 @@ export default function AnnalesPage({ onStartExam, showToast, chapitres }) {
           const available = a.available !== false;
           const s = available ? getScore(a, chapitres) : null;
           return (
-            <div
+            <article
               key={a.year}
               className={`annale-item ${available ? "" : "disabled"}`}
               aria-disabled={!available}
-              onClick={() => {
-                if (!available) return;
-                onStartExam("Mixte", a.year);
-                showToast(`Sujet BEPC ${a.year} — Bonne chance !`);
-              }}
             >
               <div className="annale-year">{a.year}</div>
               <div className="annale-info">
@@ -60,6 +55,7 @@ export default function AnnalesPage({ onStartExam, showToast, chapitres }) {
               <div className={`annale-score ${scoreClass(s)}`}>{s !== null ? `${s}%` : "—"}</div>
               {available ? (
                 <button
+                  type="button"
                   className="annale-start-btn"
                   onClick={e => {
                     e.stopPropagation();
@@ -72,7 +68,7 @@ export default function AnnalesPage({ onStartExam, showToast, chapitres }) {
               ) : (
                 <span className="annale-soon">Bientôt</span>
               )}
-            </div>
+            </article>
           );
         })}
 
@@ -82,6 +78,7 @@ export default function AnnalesPage({ onStartExam, showToast, chapitres }) {
             <div className="annales-banner-sub">2h chrono · Conditions réelles BEPC</div>
           </div>
           <button
+            type="button"
             className="annales-exam-btn"
             onClick={() => {
               onStartExam("Mixte", "2025");
