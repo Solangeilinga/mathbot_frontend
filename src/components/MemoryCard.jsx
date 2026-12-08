@@ -14,10 +14,10 @@ export default function MemoryCard({ currentChapter }) {
   };
   if (loading) return null;
   return (
-    <div className="memory-card">
+    <section className="memory-card" aria-label="Profil pédagogique">
       <div className="memory-header">
         <div className="memory-title">🧠 Profil pédagogique</div>
-        <button className="memory-update-btn" onClick={handleUpdate} disabled={updating}>{updating?"Analyse...":"↻ Mettre à jour"}</button>
+        <button type="button" className="memory-update-btn" onClick={handleUpdate} disabled={updating} aria-busy={updating}>{updating?"Analyse en cours…":"↻ Mettre à jour"}</button>
       </div>
       {!profil ? <p className="memory-empty">Continue tes sessions — ton profil se construira automatiquement !</p> : (
         <div className="memory-body">
@@ -28,6 +28,6 @@ export default function MemoryCard({ currentChapter }) {
           {profil.conseils_pour_tuteur && <div className="memory-conseil">💡 {profil.conseils_pour_tuteur}</div>}
         </div>
       )}
-    </div>
+    </section>
   );
 }
