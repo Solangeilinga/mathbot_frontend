@@ -272,6 +272,10 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
                 </div>
               );
             })}
+            <details className="exam-original-reference">
+              <summary>Consulter le texte intégral du sujet</summary>
+              <pre>{exam.originalText}</pre>
+            </details>
           </div>
         ) : (
           <div className="exam-freetext-body">
