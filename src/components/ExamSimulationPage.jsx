@@ -98,7 +98,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
     try {
       const correction = await subjectAPI.correctSubject(subject.sujet, responseText);
       setAiNote(correction);
-      await examAPI.logResults(chapter, correction.note, 20, Math.max(0, timeLeftRef.current));
+      await examAPI.logResults(chapter, Math.round(Number(correction.note)), 20, Math.max(0, timeLeftRef.current));
     } catch (err) {
       setSubmissionError(err.message || "La correction ou l'enregistrement de ton résultat a échoué.");
       showToast?.("La correction n'a pas pu être terminée. Vérifie ta connexion puis réessaie.");
