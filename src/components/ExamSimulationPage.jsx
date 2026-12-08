@@ -224,8 +224,11 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
           <div className="exam-paper-questions">
             {questions.map((question, index) => {
               const newPart = question.partTitle && question.partTitle !== previousPart;
+              if (newPart) {
+                previousPart = question.partTitle;
+                previousGroup = "";
+              }
               const newGroup = question.groupTitle && question.groupTitle !== previousGroup;
-              if (newPart) previousPart = question.partTitle;
               if (newGroup) previousGroup = question.groupTitle;
               return (
                 <div key={question.id}>
