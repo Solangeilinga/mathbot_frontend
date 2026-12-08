@@ -1725,3 +1725,33 @@ button, .chapter-card, .sidebar-item, .annale-item { transition-duration:.2s; }
   .exam-footer .btn-secondary, .exam-footer .btn-finish { flex:1; }
   .results-actions { display:grid; grid-template-columns:1fr; }
 }
+
+
+/* Finition — classement, profil et identité du hibou */
+.leaderboard-heading-row { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:15px; }
+.leaderboard-heading-row .section-title { margin:0 0 5px; }
+.leaderboard-title { margin:0; }
+.leaderboard-top-label { padding:6px 9px; border:1px solid var(--gold-line); border-radius:999px; color:var(--gold-light); background:var(--gold-soft); font-size:9px; font-weight:850; letter-spacing:.12em; }
+.leaderboard-row { transition:transform .18s ease,border-color .18s ease,background .18s ease; }
+.leaderboard-row:hover { transform:translateX(2px); border-color:rgba(232,160,32,.22); }
+.leaderboard-row.podium-row { background:linear-gradient(100deg,rgba(232,160,32,.075),rgba(255,255,255,.025)); }
+.leaderboard-row.me { border-color:var(--gold); box-shadow:inset 3px 0 0 var(--gold); }
+.leaderboard-rank { display:grid; place-items:center; min-width:27px; min-height:27px; border-radius:9px; background:rgba(255,255,255,.035); }
+.leaderboard-rank.rank-1 { background:rgba(245,200,66,.15); }
+.leaderboard-rank.rank-2 { background:rgba(190,205,225,.12); }
+.leaderboard-rank.rank-3 { background:rgba(190,125,75,.12); }
+.memory-card { border-radius:15px; border-color:rgba(232,160,32,.16); background:linear-gradient(145deg,rgba(232,160,32,.055),rgba(255,255,255,.02)); }
+.memory-header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.memory-update-btn { border:1px solid var(--gold-line); border-radius:9px; padding:7px 9px; color:var(--gold-light); background:var(--gold-soft); font:inherit; font-size:10px; font-weight:700; cursor:pointer; }
+.memory-update-btn:disabled { opacity:.55; cursor:wait; }
+.memory-tag { display:inline-flex; margin:4px 4px 0 0; padding:5px 8px; border-radius:8px; font-size:10px; }
+.tutor-box { isolation:isolate; }
+.owl-container { filter:drop-shadow(0 10px 25px rgba(232,160,32,.24)); }
+.owl-talking-badge { border:1px solid var(--gold-line); box-shadow:0 8px 22px rgba(0,0,0,.22); }
+.login-owl-large { text-shadow:0 12px 35px rgba(232,160,32,.18); }
+@media (max-width:640px) {
+  .leaderboard-card { padding:16px; }
+  .leaderboard-row { gap:7px; padding:9px 8px; font-size:12px; }
+  .leaderboard-xp { font-size:11px; }
+  .leaderboard-heading-row { margin-bottom:12px; }
+}
