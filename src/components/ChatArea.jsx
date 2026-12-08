@@ -250,7 +250,7 @@ export default function ChatArea({ chapter, onXPUpdate, showToast, user, onTalki
         <div className="chat-topic-tag">{chapter}</div>
       </div>
 
-      <div className="chat-messages" ref={chatRef}>
+      <div className="chat-messages" ref={chatRef} role="log" aria-label="Conversation avec MathBot" aria-live="off">
         {messages.map(msg => (
           <MessageBubble
             key={msg.id}
@@ -265,7 +265,7 @@ export default function ChatArea({ chapter, onXPUpdate, showToast, user, onTalki
 
       <div className="quick-row">
         {QUICK_ACTIONS.map(a => (
-          <button key={a.label} className="quick-btn"
+          <button type="button" key={a.label} className="quick-btn"
             onClick={() => sendMessage(a.text)}
             disabled={isLoading || listening}
           >{a.label}</button>
@@ -283,6 +283,7 @@ export default function ChatArea({ chapter, onXPUpdate, showToast, user, onTalki
         )}
         <input
           className={`chat-input ${listening ? "listening" : ""}`}
+          aria-label="Écris ta question à MathBot"
           value={listening ? "🎙 En écoute..." : inputText}
           onChange={e => !listening && setInputText(e.target.value)}
           onKeyDown={handleKey}
@@ -291,7 +292,9 @@ export default function ChatArea({ chapter, onXPUpdate, showToast, user, onTalki
           readOnly={listening}
         />
         <button
+          type="button"
           className="send-btn"
+          aria-label="Envoyer le message"
           onClick={() => sendMessage(inputText)}
           disabled={isLoading || listening || !inputText.trim()}
         >↑</button>
@@ -362,7 +365,7 @@ function MessageBubble({ msg, onSelectOption, onSpeak, speakingId }) {
           {exercise && !msg.answered && (
             <div className="chat-options">
               {exercise.options.map((opt, i) => (
-                <button key={i} className="opt-btn"
+                <button type="button" key={i} className="opt-btn"
                   onClick={() => onSelectOption(msg.id, opt.label, opt.correct)}
                 >
                   <span className="opt-letter">{opt.letter}</span>
