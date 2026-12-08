@@ -47,7 +47,7 @@ function finaliseQuestion(question) {
   const distinct = new Set(options.map((option) => option.letter));
   // Les sous-questions a)/b) des exercices ne sont pas des QCM.
   // Les QCM des sujets BEPC sont identifiés par au moins trois choix distincts.
-  const isMultipleChoice = distinct.size >= 3;
+  const isMultipleChoice = distinct.size >= 3 && !question.startsWithSubpart;
   let text = question.textLines.join(" ").replace(/\s+/g, " ").trim();
   if (!isMultipleChoice && options.length) {
     text = [text, ...options.map((option) => `${option.letter}) ${option.text}`)]
@@ -143,6 +143,7 @@ export function parseExamSubject(rawText = "") {
         id: ++questionId,
         number: qMatch[1],
         textLines: strippedBody ? [strippedBody] : [],
+        startsWithSubpart: /^[a-d][.)]\\s+/i.test(strippedBody),
         points,
         optionCandidates: [],
         partTitle: currentPart?.title || "Sujet",
