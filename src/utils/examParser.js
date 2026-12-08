@@ -76,6 +76,7 @@ export function parseExamSubject(rawText = "") {
 
   let currentPart = null;
   let currentExercise = null;
+  let currentSection = null;
   let currentQuestion = null;
   let questionId = 0;
   let preamble = [];
@@ -85,6 +86,7 @@ export function parseExamSubject(rawText = "") {
     if (question) {
       exam.questions.push(question);
       if (currentExercise) currentExercise.questions.push(question);
+      else if (currentSection) currentSection.questions.push(question);
       else if (currentPart) currentPart.questions.push(question);
     }
     currentQuestion = null;
@@ -104,6 +106,7 @@ export function parseExamSubject(rawText = "") {
     if (isPartHeading(line)) {
       flushQuestion();
       currentExercise = null;
+      currentSection = null;
       const points = parsePoints(line);
       currentPart = { title: line, points, sections: [], exercises: [], questions: [] };
       exam.parts.push(currentPart);
@@ -115,6 +118,7 @@ export function parseExamSubject(rawText = "") {
       flushQuestion();
       const part = ensurePart();
       currentExercise = { title: line, questions: [] };
+      currentSection = null;
       part.exercises.push(currentExercise);
       continue;
     }
@@ -123,7 +127,8 @@ export function parseExamSubject(rawText = "") {
       flushQuestion();
       currentExercise = null;
       const part = ensurePart();
-      part.sections.push({ title: line, questions: [] });
+      currentSection = { title: line, questions: [] };
+      part.sections.push(currentSection);
       continue;
     }
 
@@ -140,6 +145,8 @@ export function parseExamSubject(rawText = "") {
         textLines: strippedBody ? [strippedBody] : [],
         points,
         optionCandidates: [],
+        partTitle: currentPart?.title || "Sujet",
+        groupTitle: currentExercise?.title || currentSection?.title || null,
       };
       continue;
     }
