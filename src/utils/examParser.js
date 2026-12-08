@@ -94,7 +94,7 @@ export function parseExamSubject(rawText = "") {
 
   const ensurePart = () => {
     if (!currentPart) {
-      currentPart = { title: "Sujet", points: null, sections: [], exercises: [], questions: [] };
+      currentPart = { title: "Sujet", points: null, sections: [], exercises: [], questions: [], instructions: [] };
       exam.parts.push(currentPart);
     }
     return currentPart;
@@ -108,7 +108,7 @@ export function parseExamSubject(rawText = "") {
       currentExercise = null;
       currentSection = null;
       const points = parsePoints(line);
-      currentPart = { title: line, points, sections: [], exercises: [], questions: [] };
+      currentPart = { title: line, points, sections: [], exercises: [], questions: [], instructions: [] };
       exam.parts.push(currentPart);
       if (points !== null) exam.totalPoints = (exam.totalPoints || 0) + points;
       continue;
@@ -148,6 +148,7 @@ export function parseExamSubject(rawText = "") {
         optionCandidates: [],
         partTitle: currentPart?.title || "Sujet",
         groupTitle: currentExercise?.title || currentSection?.title || null,
+        partInstructions: currentPart?.instructions || [],
       };
       continue;
     }
@@ -175,6 +176,7 @@ export function parseExamSubject(rawText = "") {
     } else {
       const lastSection = currentPart.sections[currentPart.sections.length - 1];
       if (lastSection) lastSection.title += `\n${line}`;
+      else currentPart.instructions.push(line);
     }
   }
 
