@@ -176,3 +176,18 @@ export const exerciseAPI = {
       body: JSON.stringify({ imageBase64, imageType, exerciseText, chapitre }),
     }),
 };
+
+// ─── Abonnements et paiements ─────────────────────────────────────────────────
+export const billingAPI = {
+  me: () => apiFetch("/billing/me"),
+  checkout: (plan) =>
+    apiFetch("/billing/checkout", {
+      method: "POST",
+      body: JSON.stringify({ plan }),
+    }),
+  confirm: (checkout_session_id) =>
+    apiFetch("/billing/confirm", {
+      method: "POST",
+      body: JSON.stringify({ checkout_session_id }),
+    }),
+};
