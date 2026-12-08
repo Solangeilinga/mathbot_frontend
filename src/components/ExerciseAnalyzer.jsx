@@ -207,10 +207,12 @@ export default function ExerciseAnalyzer({ chapter, user, showToast, onXPUpdate 
           {/* Toggle mode */}
           <div className="ea-mode-toggle">
             <button
+              type="button"
               className={`ea-mode-btn ${mode === "text" ? "active" : ""}`}
               onClick={() => { setMode("text"); removeImage(); }}
             >✏️ Taper l'exercice</button>
             <button
+              type="button"
               className={`ea-mode-btn ${mode === "image" ? "active" : ""}`}
               onClick={() => setMode("image")}
             >📷 Photo d'exercice</button>
@@ -242,6 +244,10 @@ export default function ExerciseAnalyzer({ chapter, user, showToast, onXPUpdate 
                 <div
                   ref={dropRef}
                   className="ea-dropzone"
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Choisir une photo de ton exercice"
+                  onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInputRef.current?.click(); } }}
                   onDrop={handleDrop}
                   onDragOver={handleDragOver}
                   onDragLeave={handleDragLeave}
@@ -262,7 +268,7 @@ export default function ExerciseAnalyzer({ chapter, user, showToast, onXPUpdate 
               ) : (
                 <div className="ea-preview-zone">
                   <img src={imagePreview} alt="Exercice" className="ea-preview-img" />
-                  <button className="ea-remove-img" onClick={removeImage}>✕ Supprimer</button>
+                  <button type="button" className="ea-remove-img" onClick={removeImage}>✕ Supprimer</button>
                 </div>
               )}
             </div>
