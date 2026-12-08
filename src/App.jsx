@@ -5,6 +5,7 @@ import Dashboard from "./components/Dashboard";
 import SessionPage from "./components/SessionPage";
 import AnnalesPage from "./components/AnnalesPage";
 import ExamSimulationPage from "./components/ExamSimulationPage";
+import BillingPage from "./components/BillingPage";
 import LoginPage from "./components/LoginPage";
 import Toast from "./components/Toast";
 import { useToast } from "./hooks/useToast";
@@ -12,14 +13,15 @@ import { useProgression } from "./hooks/useProgression";
 import { useAuth } from "./hooks/useAuth";
 
 export default function App() {
-  const [activePage, setActivePage] = useState("dashboard");
+  const [activePage, setActivePage] = useState(() =>
+    window.location.pathname.startsWith("/payment/") ? "billing" : "dashboard"
+  );
   const [currentChapter, setCurrentChapter] = useState("Algèbre");
   const [currentExamSession, setCurrentExamSession] = useState("2025");
   const { toast, showToast } = useToast();
   const { user, authError, authLoading, login, register, logout, updateXP } = useAuth();
   const { progression, chapitres, stats, loading: progLoading, refetch } = useProgression(user?.id);
 
-  // Synchronise le XP réel depuis l'API à chaque (re)chargement de la progression
   useEffect(() => {
     if (progression?.xp !== undefined) updateXP(progression.xp, progression.niveau);
   }, [progression]); // eslint-disable-line
@@ -32,7 +34,7 @@ export default function App() {
 
   const handleXPUpdate = (newXP, newNiveau) => {
     updateXP(newXP, newNiveau);
-    showToast(`+XP — Total : ${newXP} XP 🎉`);
+    showToast("+XP — Total : " + newXP + " XP 🎉");
     refetch();
   };
 
@@ -41,10 +43,10 @@ export default function App() {
     if (isExam) {
       setCurrentExamSession(examSession);
       setActivePage("exam");
-      showToast(`Simulation d'examen lancée : ${ch}`);
+      showToast("Simulation d'examen lancée : " + ch);
     } else {
       setActivePage("session");
-      showToast(`Chapitre : ${ch}`);
+      showToast("Chapitre : " + ch);
     }
   };
 
@@ -94,6 +96,7 @@ export default function App() {
             user={user}
           />
         )}
+        {activePage === "billing" && <BillingPage />}
       </main>
       <Toast message={toast} />
     </div>
