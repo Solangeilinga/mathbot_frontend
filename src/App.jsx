@@ -55,8 +55,8 @@ export default function App() {
 
   return (
     <div className="app-root">
-      <Nav activePage={activePage} setActivePage={setActivePage} />
       <Header xp={user.xp} user={user} onLogout={logout} />
+      <Nav activePage={activePage} setActivePage={setActivePage} />
       <main className="main-content">
         {activePage === "dashboard" && (
           <Dashboard
