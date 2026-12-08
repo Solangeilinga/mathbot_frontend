@@ -1574,3 +1574,7 @@ button, .chapter-card, .sidebar-item, .annale-item { transition-duration:.2s; }
   .dash-section-heading { align-items:flex-start; }
   .dash-section-title { font-size:15px; }
 }
+
+.nav-icon { display:inline-grid; place-items:center; width:18px; height:18px; margin-right:5px; font-size:14px; vertical-align:middle; }
+@media (max-width:480px) { .nav-icon { margin-right:3px; } }
+@media (max-width:360px) { .nav-icon { display:none; } }
