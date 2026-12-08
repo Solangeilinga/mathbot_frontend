@@ -34,7 +34,7 @@ function isSectionHeading(line) {
 }
 
 function questionMatch(line) {
-  return line.match(/^(\d{1,2})(?:\s*[°.)]|\s*[-:])\s*(.*)$/);
+  return line.match(/^(\d{1,2}(?:\.\d{1,2})*)(?:\s*[°.)]|\s*[-:])\s*(.*)$/);
 }
 
 function optionMatch(line) {
