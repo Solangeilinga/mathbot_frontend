@@ -1413,3 +1413,22 @@ body { font-family: "Sora", sans-serif; background: var(--bg); color: var(--text
   color: var(--text-muted, #667085);
   line-height: 1.6;
 }
+
+.exam-original-reference {
+  margin: 28px 0 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 10px;
+}
+.exam-original-reference summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.exam-original-reference pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-size: .88rem;
+  line-height: 1.6;
+  margin: 14px 0 0;
+}
