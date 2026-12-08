@@ -221,7 +221,10 @@ export default function ChatArea({ chapter, onXPUpdate, showToast, user, onTalki
       const r = await progressionAPI.logExercice(chapter, isCorrect);
       if (onXPUpdate) onXPUpdate(r.xp, r.niveau);
       showToast(r.message);
-    } catch { showToast(isCorrect ? "+20 XP ! 🎉" : "+5 XP 💪"); }
+    } catch (err) {
+      showToast("Impossible d'enregistrer ta progression. Vérifie ta connexion puis réessaie.");
+      console.error("[progression] Enregistrement de l'exercice impossible :", err);
+    }
     const prompt = isCorrect
       ? `${prenom ? prenom + ", b" : "B"}onne réponse "${optionLabel}" ! Explique pourquoi pas-à-pas, puis propose un exercice plus difficile.`
       : `Réponse "${optionLabel}" incorrecte${prenom ? " " + prenom : ""}. Explique gentiment l'erreur, donne la correction pas-à-pas et encourage.`;

@@ -75,7 +75,7 @@ export default function ExerciseAnalyzer({ chapter, user, showToast, onXPUpdate 
   // ── Gestion image ─────────────────────────────────────────────────────────
   const handleImageFile = useCallback((file) => {
     if (!file) return;
-    const allowed = ["image/jpeg","image/png","image/webp","image/gif"];
+    const allowed = ["image/jpeg","image/png","image/webp"];
     if (!allowed.includes(file.type)) { showToast("❌ Format non supporté (JPG, PNG, WEBP)"); return; }
     if (file.size > 5 * 1024 * 1024) { showToast("❌ Image trop lourde (max 5 Mo)"); return; }
     setImageFile(file);
@@ -155,8 +155,9 @@ export default function ExerciseAnalyzer({ chapter, user, showToast, onXPUpdate 
       const r = await progressionAPI.logExercice(chapter, isCorrect);
       if (onXPUpdate) onXPUpdate(r.xp, r.niveau);
       showToast(r.message);
-    } catch {
-      showToast(isCorrect ? "Bonne réponse ! +20 XP 🎉" : "Pas tout à fait ! +5 XP 💪");
+    } catch (err) {
+      showToast("Impossible d'enregistrer ta progression. Vérifie ta connexion puis réessaie.");
+      console.error("[progression] Enregistrement de l'exercice impossible :", err);
     }
   };
 
