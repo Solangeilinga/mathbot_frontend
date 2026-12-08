@@ -143,7 +143,7 @@ export function parseExamSubject(rawText = "") {
         id: ++questionId,
         number: qMatch[1],
         textLines: strippedBody ? [strippedBody] : [],
-        startsWithSubpart: /^[a-d][.)]\\s+/i.test(strippedBody),
+        startsWithSubpart: /^[a-d][.)]\s+/i.test(strippedBody),
         points,
         optionCandidates: [],
         partTitle: currentPart?.title || "Sujet",
