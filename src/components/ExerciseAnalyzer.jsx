@@ -75,7 +75,7 @@ export default function ExerciseAnalyzer({ chapter, user, showToast, onXPUpdate 
   // ── Gestion image ─────────────────────────────────────────────────────────
   const handleImageFile = useCallback((file) => {
     if (!file) return;
-    const allowed = ["image/jpeg","image/png","image/webp","image/gif"];
+    const allowed = ["image/jpeg","image/png","image/webp"];
     if (!allowed.includes(file.type)) { showToast("❌ Format non supporté (JPG, PNG, WEBP)"); return; }
     if (file.size > 5 * 1024 * 1024) { showToast("❌ Image trop lourde (max 5 Mo)"); return; }
     setImageFile(file);
