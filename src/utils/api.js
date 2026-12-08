@@ -22,7 +22,7 @@ async function apiFetch(endpoint, options = {}) {
   if (!contentType.includes("application/json")) {
     const text = await response.text();
     console.error(`[api] Réponse non-JSON sur ${endpoint}:`, text.slice(0, 200));
-    throw new Error(`Réponse inattendue du serveur (pas du JSON).`);
+    throw new Error("Réponse inattendue du serveur (pas du JSON).");
   }
 
   const data = await response.json();
@@ -51,16 +51,9 @@ export const chatAPI = {
   getHistory: (chapitre) => apiFetch(`/chat/history/${encodeURIComponent(chapitre)}`),
   clearHistory: (chapitre) => apiFetch(`/chat/history/${encodeURIComponent(chapitre)}`, { method: "DELETE" }),
 
-  /**
-   * Version streaming du message de bienvenue : appelle onChunk(morceau, texteComplet)
-   * au fur et à mesure que le texte arrive, puis onDone(texteComplet) à la fin.
-   */
   streamWelcome: (chapitre, { onChunk, onDone, onError } = {}) =>
     streamFetch(`/chat/welcome?chapitre=${encodeURIComponent(chapitre)}`, { method: "GET" }, { onChunk, onDone, onError }),
 
-  /**
-   * Version streaming de l'envoi de message : mêmes callbacks que streamWelcome.
-   */
   streamMessage: (message, chapitre, { onChunk, onDone, onError } = {}) =>
     streamFetch(
       "/chat/message",
@@ -70,9 +63,8 @@ export const chatAPI = {
 };
 
 /**
- * Effectue un fetch et lit la réponse comme un flux de texte brut, morceau par
- * morceau (pour un affichage progressif façon ChatGPT). Si le serveur répond
- * une erreur classique (JSON, status non-2xx), elle est remontée via onError.
+ * Lit une réponse HTTP en flux de texte. Les erreurs HTTP, réseau ou de lecture
+ * sont toutes transmises à onError afin que l'interface puisse quitter le chargement.
  */
 async function streamFetch(endpoint, options, { onChunk, onDone, onError } = {}) {
   const token = localStorage.getItem("bepc_token");
@@ -90,25 +82,26 @@ async function streamFetch(endpoint, options, { onChunk, onDone, onError } = {})
   }
 
   const contentType = response.headers.get("content-type") || "";
-
-  // Réponse d'erreur classique (JSON) — auth, validation, rate limit...
   if (!response.ok || contentType.includes("application/json")) {
     let message = `Erreur ${response.status}`;
     try {
       const data = await response.json();
       message = data.error || message;
     } catch {
-      /* ignore parse error, garde le message générique */
+      // Conserve le message générique si le serveur ne renvoie pas de JSON valide.
     }
     onError?.(new Error(message));
     return;
   }
 
   if (!response.body) {
-    // Environnement sans support du streaming : on lit tout d'un coup
-    const text = await response.text();
-    onChunk?.(text, text);
-    onDone?.(text);
+    try {
+      const text = await response.text();
+      onChunk?.(text, text);
+      onDone?.(text);
+    } catch (err) {
+      onError?.(new Error(`Lecture du flux impossible : ${err.message}`));
+    }
     return;
   }
 
@@ -116,18 +109,28 @@ async function streamFetch(endpoint, options, { onChunk, onDone, onError } = {})
   const decoder = new TextDecoder("utf-8");
   let full = "";
 
-  // eslint-disable-next-line no-constant-condition
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    const piece = decoder.decode(value, { stream: true });
-    if (piece) {
-      full += piece;
-      onChunk?.(piece, full);
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const piece = decoder.decode(value, { stream: true });
+      if (piece) {
+        full += piece;
+        onChunk?.(piece, full);
+      }
     }
-  }
 
-  onDone?.(full);
+    const finalPiece = decoder.decode();
+    if (finalPiece) {
+      full += finalPiece;
+      onChunk?.(finalPiece, full);
+    }
+    onDone?.(full);
+  } catch (err) {
+    onError?.(new Error(`Lecture du flux impossible : ${err.message}`));
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 // ─── Progression ──────────────────────────────────────────────────────────────
