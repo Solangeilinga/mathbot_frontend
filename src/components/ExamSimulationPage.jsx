@@ -211,6 +211,13 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
             {exam.coefficient && <span>Coefficient : {exam.coefficient}</span>}
           </div>
           <p className="exam-paper-instruction">Lis attentivement les consignes et traite les différentes parties du sujet.</p>
+          {(exam.preamble || "").split("\n").filter((line) => /calculatrice|usage|figure|solution|copie|parties indépendantes|consignes/i.test(line)).length > 0 && (
+            <div className="exam-paper-preamble">
+              {(exam.preamble || "").split("\n").filter((line) => /calculatrice|usage|figure|solution|copie|parties indépendantes|consignes/i.test(line)).map((line, index) => (
+                <p key={index}>{line}</p>
+              ))}
+            </div>
+          )}
         </div>
 
         {total ? (
@@ -222,7 +229,14 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
               if (newGroup) previousGroup = question.groupTitle;
               return (
                 <div key={question.id}>
-                  {newPart && <h3 className="exam-part-heading">{question.partTitle}</h3>}
+                  {newPart && (
+                    <>
+                      <h3 className="exam-part-heading">{question.partTitle}</h3>
+                      {question.partInstructions?.length > 0 && (
+                        <p className="exam-part-instructions">{question.partInstructions.join(" ")}</p>
+                      )}
+                    </>
+                  )}
                   {newGroup && <h4 className="exam-exercise-heading">{question.groupTitle}</h4>}
                   <section className="exam-written-question">
                     <div className="exam-written-question-title">
