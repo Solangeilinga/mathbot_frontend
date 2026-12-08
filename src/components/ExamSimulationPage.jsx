@@ -1,424 +1,331 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { subjectAPI, examAPI } from "../utils/api";
+import { parseExamSubject } from "../utils/examParser";
 import RichText from "./RichText";
 
-const EXAM_DURATION = 2 * 60 * 60;
+const DEFAULT_DURATION = 2 * 60 * 60;
 
-// ── Parser robuste a/b/c/d et A/B/C/D ────────────────────────────────────────
-function parseSujet(sujetText) {
-  const lines     = sujetText.split("\n").map(l => l.trim());
-  const questions = [];
-  let current     = null;
-
-  const optReg  = /^([a-dA-D])[.)]\s+(.+)/;
-  const qNumReg = /^(\d+\.\d+)\)\s*(.*)/;
-
-  for (const line of lines) {
-    if (!line || line.startsWith("━") || line.startsWith("═") || line.startsWith("─")) continue;
-
-    const optMatch = line.match(optReg);
-    if (optMatch && current) {
-      current.options.push({
-        letter:  optMatch[1].toUpperCase(),
-        text:    optMatch[2].trim(),
-        correct: false,
-      });
-      continue;
-    }
-
-    const qMatch = line.match(qNumReg);
-    if (qMatch) {
-      if (current && current.options.length >= 2) questions.push(current);
-      const qText = qMatch[2].trim();
-      current = {
-        id:      questions.length + 1,
-        numStr:  qMatch[1],
-        text:    qText,
-        options: [],
-        pendingText: qText.length <= 3,
-      };
-      continue;
-    }
-
-    if (current?.pendingText && !optReg.test(line) && line.length > 5) {
-      current.text       += (current.text ? " " : "") + line;
-      current.pendingText = false;
-    }
-  }
-  if (current && current.options.length >= 2) questions.push(current);
-
-  return questions.filter(q => q.text.length > 3);
-}
-
-const fmt = s => {
-  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-  return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}`;
+const formatTime = (seconds) => {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  return [h, m, s].map((v) => String(v).padStart(2, "0")).join(":");
 };
 
 export default function ExamSimulationPage({ chapter, session = "2025", onExit, showToast }) {
-  const [timeLeft, setTimeLeft]   = useState(EXAM_DURATION);
-  const [loading, setLoading]     = useState(true);
-  const [error, setError]         = useState(null);
-  const [subject, setSubject]     = useState(null);
-  const [questions, setQuestions] = useState([]);
-  const [answers, setAnswers]     = useState({});
-  const [currentQ, setCurrentQ]   = useState(0);
-  const [phase, setPhase]         = useState("exam"); // "exam" | "results"
-  const [results, setResults]     = useState(null);
-  const [aiNote, setAiNote]       = useState(null);
+  const [timeLeft, setTimeLeft] = useState(DEFAULT_DURATION);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [subject, setSubject] = useState(null);
+  const [exam, setExam] = useState(null);
+  const [answers, setAnswers] = useState({});
+  const [freeText, setFreeText] = useState("");
+  const [phase, setPhase] = useState("exam");
+  const [aiNote, setAiNote] = useState(null);
   const [aiCorrecting, setAiCorrecting] = useState(false);
-  const [freeText, setFreeText]   = useState("");
-  const timerRef  = useRef(null);
-  const submitted = useRef(false);
+  const [submissionError, setSubmissionError] = useState(null);
 
-  // Charge le sujet demandé (session + chapitre exacts) — pas de repli silencieux
-  // sur un autre sujet : mieux vaut dire clairement "pas encore disponible" que
-  // de faire croire qu'une année propose un contenu qu'elle n'a pas.
+  const timerRef = useRef(null);
+  const submittedRef = useRef(false);
+  const timeLeftRef = useRef(timeLeft);
+  const answersRef = useRef(answers);
+  const freeTextRef = useRef(freeText);
+  const submitRef = useRef(null);
+
+  // Keep the timer's submit callback synchronized with the latest student answers.
+  timeLeftRef.current = timeLeft;
+  answersRef.current = answers;
+  freeTextRef.current = freeText;
+
   useEffect(() => {
-    (async () => {
+    let cancelled = false;
+    async function loadSubject() {
       try {
         setLoading(true);
         setError(null);
         const data = await subjectAPI.getSubject(session, chapter);
+        if (cancelled) return;
+        const parsed = parseExamSubject(data.sujet);
         setSubject(data);
-        setQuestions(parseSujet(data.sujet));
-      } catch {
-        setError(
-          `Le sujet BEPC ${session} n'est pas encore disponible. ` +
-          `Les sujets 2025, 2023, 2022 et 2021 sont actifs — reviens aux annales et essaie l'un d'eux.`
-        );
+        setExam(parsed);
+        setTimeLeft(parsed.durationSeconds || DEFAULT_DURATION);
+        timeLeftRef.current = parsed.durationSeconds || DEFAULT_DURATION;
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message || `Le sujet BEPC ${session} n'est pas disponible pour le moment.`);
+        }
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
-    })();
+    }
+    loadSubject();
+    return () => { cancelled = true; };
   }, [chapter, session]);
 
-  // Timer
+  const doSubmit = useCallback(async (timedOut = false) => {
+    if (submittedRef.current || !subject || !exam) return;
+
+    const latestAnswers = { ...answersRef.current };
+    const latestFreeText = freeTextRef.current;
+    const questions = exam.questions || [];
+    const answeredCount = questions.length
+      ? questions.filter((q) => String(latestAnswers[q.id] || "").trim()).length
+      : (latestFreeText.trim() ? 1 : 0);
+
+    if (!timedOut && answeredCount === 0) {
+      showToast?.("Réponds à au moins une question avant de soumettre.");
+      return;
+    }
+
+    submittedRef.current = true;
+    clearInterval(timerRef.current);
+    setPhase("results");
+    setSubmissionError(null);
+
+    const responseText = questions.length
+      ? questions.map((q) => {
+          const answer = String(latestAnswers[q.id] || "").trim();
+          if (!answer) return `Question ${q.number} : Non répondu.`;
+          if (q.type === "choice") {
+            const option = q.options.find((item) => item.letter === answer);
+            return `Question ${q.number} : ${answer}. ${option?.text || ""}`;
+          }
+          return `Question ${q.number} :\n${answer}`;
+        }).join("\n\n")
+      : latestFreeText;
+
+    setAiCorrecting(true);
+    try {
+      const correction = await subjectAPI.correctSubject(subject.sujet, responseText);
+      setAiNote(correction);
+      await examAPI.logResults(chapter, correction.note, 20, Math.max(0, timeLeftRef.current));
+    } catch (err) {
+      setSubmissionError(err.message || "La correction ou l'enregistrement de ton résultat a échoué.");
+      showToast?.("La correction n'a pas pu être terminée. Vérifie ta connexion puis réessaie.");
+    } finally {
+      setAiCorrecting(false);
+    }
+  }, [subject, exam, chapter, showToast]);
+
+  submitRef.current = doSubmit;
+
   useEffect(() => {
-    if (!subject || phase !== "exam") return;
+    if (!subject || phase !== "exam") return undefined;
     timerRef.current = setInterval(() => {
-      setTimeLeft(p => {
-        if (p <= 1) { clearInterval(timerRef.current); doSubmit(); return 0; }
-        return p - 1;
-      });
+      const remaining = timeLeftRef.current;
+      if (remaining <= 1) {
+        timeLeftRef.current = 0;
+        setTimeLeft(0);
+        clearInterval(timerRef.current);
+        submitRef.current?.(true);
+      } else {
+        timeLeftRef.current = remaining - 1;
+        setTimeLeft(remaining - 1);
+      }
     }, 1000);
     return () => clearInterval(timerRef.current);
-  }, [subject, phase]); // eslint-disable-line
+  }, [subject, phase]);
 
-  const doSubmit = useCallback(async () => {
-    if (submitted.current) return;
-    submitted.current = true;
-    clearInterval(timerRef.current);
-
-    if (questions.length > 0) {
-      const detail = questions.map(q => ({
-        q,
-        userLetter: answers[q.id] || null,
-        skipped:    !answers[q.id],
-      }));
-      const answered = detail.filter(d => !d.skipped).length;
-      setResults({ detail, answered, total: questions.length });
-      setPhase("results");
-
-      if (subject && answered > 0) {
-        setAiCorrecting(true);
-        const synthAnswers = detail.map(d => {
-          if (d.skipped) return `Q${d.q.id} (${d.q.numStr}): Non répondu`;
-          const opt = d.q.options.find(o => o.letter === d.userLetter);
-          return `Q${d.q.id} (${d.q.numStr}): ${d.userLetter}. ${opt?.text || ""}`;
-        }).join("\n");
-        try {
-          const r = await subjectAPI.correctSubject(subject.sujet, synthAnswers);
-          setAiNote(r);
-          await examAPI.logResults(chapter, r.note, 20, timeLeft);
-        } catch { /* silencieux */ }
-        finally { setAiCorrecting(false); }
-      }
-
-    } else if (freeText.trim() && subject) {
-      setPhase("results");
-      setResults({ freeText: true, answered: 1, total: 1 });
-      setAiCorrecting(true);
-      try {
-        const r = await subjectAPI.correctSubject(subject.sujet, freeText);
-        setAiNote(r);
-        await examAPI.logResults(chapter, r.note, 20, timeLeft);
-      } catch { showToast("❌ Erreur correction IA"); }
-      finally { setAiCorrecting(false); }
-    } else {
-      showToast("⚠️ Réponds à au moins une question");
-      submitted.current = false;
-    }
-  }, [questions, answers, freeText, subject, chapter, timeLeft, showToast]);
-
-  const selectAnswer = useCallback((qId, letter) => {
-    setAnswers(p => ({ ...p, [qId]: letter }));
+  const setAnswer = useCallback((questionId, value) => {
+    setAnswers((previous) => ({ ...previous, [questionId]: value }));
   }, []);
 
-  // ── États d'affichage ─────────────────────────────────────────────────────
+  const retry = () => {
+    submittedRef.current = false;
+    setPhase("exam");
+    setAnswers({});
+    setFreeText("");
+    setAiNote(null);
+    setSubmissionError(null);
+    const duration = exam?.durationSeconds || DEFAULT_DURATION;
+    timeLeftRef.current = duration;
+    setTimeLeft(duration);
+  };
 
-  if (loading) return (
-    <div className="exam-loading">
-      <div className="loading-spinner">⏳</div>
-      <p>Chargement du sujet BEPC…</p>
-    </div>
-  );
+  if (loading) {
+    return <div className="exam-loading"><div className="loading-spinner">⏳</div><p>Chargement du sujet BEPC…</p></div>;
+  }
 
-  if (error) return (
-    <div className="exam-error">
-      <p>❌ {error}</p>
-      <button className="btn-secondary" onClick={onExit}>← Retour</button>
-    </div>
-  );
-
-  if (!subject) return (
-    <div className="exam-error">
-      <p>❌ Sujet introuvable</p>
-      <button className="btn-secondary" onClick={onExit}>← Retour</button>
-    </div>
-  );
+  if (error || !subject || !exam) {
+    return (
+      <div className="exam-error">
+        <p>❌ {error || "Sujet introuvable."}</p>
+        <button className="btn-secondary" onClick={onExit}>← Retour</button>
+      </div>
+    );
+  }
 
   if (phase === "results") {
     return (
       <ResultsPage
-        results={results}
+        exam={exam}
+        answers={answers}
         aiNote={aiNote}
         aiCorrecting={aiCorrecting}
-        onRetry={() => {
-          submitted.current = false;
-          setPhase("exam"); setResults(null); setAiNote(null);
-          setAnswers({}); setCurrentQ(0); setTimeLeft(EXAM_DURATION); setFreeText("");
-        }}
+        submissionError={submissionError}
+        onRetry={retry}
         onExit={onExit}
       />
     );
   }
 
-  const totalQ    = questions.length;
-  const answered  = Object.keys(answers).length;
+  const questions = exam.questions || [];
+  const answered = questions.filter((q) => String(answers[q.id] || "").trim()).length;
+  const total = questions.length;
+  const duration = exam.durationSeconds || DEFAULT_DURATION;
   const timerColor = timeLeft < 600 ? "#ef4444" : timeLeft < 1800 ? "#f97316" : "#22c55e";
+  let previousPart = "";
+  let previousGroup = "";
 
   return (
     <div className="exam-root">
-      {/* Header */}
       <div className="exam-header">
         <div>
-          <div className="exam-header-title">BEPC {session} — Examen Blanc</div>
-          <div className="exam-header-sub">{answered}/{totalQ} réponses</div>
+          <div className="exam-header-title">BURKINA FASO · BEPC {session}</div>
+          <div className="exam-header-sub">
+            Épreuve de mathématiques
+            {exam.coefficient ? ` · Coefficient ${exam.coefficient}` : ""}
+            {total ? ` · ${answered}/${total} questions traitées` : ""}
+          </div>
         </div>
         <div style={{ textAlign: "right" }}>
-          <div className="exam-timer" style={{ color: timerColor }}>{fmt(timeLeft)}</div>
+          <div className="exam-timer" style={{ color: timerColor }}>{formatTime(timeLeft)}</div>
           <div className="exam-timer-bar">
-            <div className="exam-timer-fill" style={{ width: `${timeLeft / EXAM_DURATION * 100}%`, background: timerColor }} />
+            <div className="exam-timer-fill" style={{ width: `${Math.max(0, (timeLeft / duration) * 100)}%`, background: timerColor }} />
           </div>
         </div>
       </div>
 
-      {/* Barre progression */}
       <div className="exam-progress-bar">
-        <div className="exam-progress-fill" style={{ width: `${totalQ > 0 ? answered / totalQ * 100 : 0}%` }} />
+        <div className="exam-progress-fill" style={{ width: `${total ? (answered / total) * 100 : (freeText.trim() ? 100 : 0)}%` }} />
       </div>
 
-      {questions.length > 0 ? (
-        <div className="exam-body">
-          {/* Nav questions */}
-          <div className="exam-nav-panel">
-            <div className="exam-nav-title">Questions</div>
-            <div className="exam-nav-grid">
-              {questions.map((q, i) => (
-                <button key={q.id}
-                  className={`exam-nav-btn ${i === currentQ ? "current" : ""} ${answers[q.id] ? "answered" : ""}`}
-                  onClick={() => setCurrentQ(i)}
-                >{i + 1}</button>
-              ))}
-            </div>
-            <div className="exam-nav-legend">
-              <div><span className="leg-dot answered" /> Répondu</div>
-              <div><span className="leg-dot current" /> Actuel</div>
-              <div><span className="leg-dot" /> En attente</div>
-            </div>
+      <div className="exam-paper">
+        <div className="exam-paper-heading">
+          <div className="exam-paper-country">BURKINA FASO</div>
+          <h2>EXAMEN DU B.E.P.C</h2>
+          <h3>SESSION DE {session}</h3>
+          <p>ÉPREUVE DE MATHÉMATIQUES</p>
+          <div className="exam-paper-meta">
+            <span>Durée : {Math.round(duration / 3600 * 10) / 10} heure(s)</span>
+            {exam.coefficient && <span>Coefficient : {exam.coefficient}</span>}
           </div>
+          <p className="exam-paper-instruction">Lis attentivement les consignes et traite les différentes parties du sujet.</p>
+        </div>
 
-          {/* Question active */}
-          <div className="exam-question-panel">
-            {questions[currentQ] && (
-              <QuestionCard
-                question={questions[currentQ]}
-                index={currentQ}
-                total={totalQ}
-                selected={answers[questions[currentQ].id]}
-                onSelect={l => selectAnswer(questions[currentQ].id, l)}
-                onPrev={() => setCurrentQ(i => Math.max(0, i - 1))}
-                onNext={() => setCurrentQ(i => Math.min(totalQ - 1, i + 1))}
+        {total ? (
+          <div className="exam-paper-questions">
+            {questions.map((question, index) => {
+              const newPart = question.partTitle && question.partTitle !== previousPart;
+              const newGroup = question.groupTitle && question.groupTitle !== previousGroup;
+              if (newPart) previousPart = question.partTitle;
+              if (newGroup) previousGroup = question.groupTitle;
+              return (
+                <div key={question.id}>
+                  {newPart && <h3 className="exam-part-heading">{question.partTitle}</h3>}
+                  {newGroup && <h4 className="exam-exercise-heading">{question.groupTitle}</h4>}
+                  <section className="exam-written-question">
+                    <div className="exam-written-question-title">
+                      <strong>{question.number}.</strong>
+                      {question.points !== null && <span className="exam-question-points">({question.points} pt{question.points > 1 ? "s" : ""})</span>}
+                    </div>
+                    <p className="exam-written-question-text">{question.text || "Consigne à consulter dans le sujet original."}</p>
+                    {question.type === "choice" ? (
+                      <div className="exam-written-options">
+                        {question.options.map((option) => (
+                          <button
+                            type="button"
+                            key={option.letter}
+                            className={`option-card ${answers[question.id] === option.letter ? "selected" : ""}`}
+                            onClick={() => setAnswer(question.id, option.letter)}
+                          >
+                            <span className="option-badge">{option.letter}</span>
+                            <span className="option-txt">{option.text}</span>
+                            {answers[question.id] === option.letter && <span className="option-tick">✓</span>}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <textarea
+                        className="answer-textarea exam-answer-field"
+                        value={answers[question.id] || ""}
+                        onChange={(event) => setAnswer(question.id, event.target.value)}
+                        placeholder="Rédige ici ton raisonnement et ta réponse…"
+                        rows={4}
+                      />
+                    )}
+                  </section>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="exam-freetext-body">
+            <div className="exam-freetext-subject">
+              <h3>Sujet original</h3>
+              <div className="subject-scroll">{exam.originalText}</div>
+            </div>
+            <div className="exam-freetext-answer">
+              <h3>Ta copie</h3>
+              <textarea
+                className="answer-textarea"
+                value={freeText}
+                onChange={(event) => setFreeText(event.target.value)}
+                placeholder="Rédige tes réponses ici…"
               />
-            )}
-          </div>
-        </div>
-      ) : (
-        /* Fallback texte libre */
-        <div className="exam-freetext-body">
-          <div className="exam-freetext-subject">
-            <h3>Sujet</h3>
-            <div className="subject-scroll">
-              {subject.sujet.split("\n").map((l, i) => (
-                <div key={i} className="subject-line">{l || "\u00A0"}</div>
-              ))}
             </div>
           </div>
-          <div className="exam-freetext-answer">
-            <h3>Vos réponses</h3>
-            <textarea
-              className="answer-textarea"
-              value={freeText}
-              onChange={e => setFreeText(e.target.value)}
-              placeholder="Rédigez vos réponses ici…"
-            />
-            <p className="answer-count">{freeText.length} caractères</p>
-          </div>
-        </div>
-      )}
+        )}
+      </div>
 
-      {/* Footer */}
       <div className="exam-footer">
-        <button className="btn-secondary" onClick={onExit}>← Annuler</button>
+        <button className="btn-secondary" onClick={onExit}>← Quitter</button>
         <span className="exam-status">
-          {totalQ > 0 && answered < totalQ
-            ? `${totalQ - answered} question(s) restante(s)`
-            : answered === totalQ && totalQ > 0 ? "✅ Tout répondu !" : ""}
+          {total ? `${total - answered} question(s) restante(s)` : "Sujet à réponse rédigée"}
         </span>
-        <button
-          className="btn-finish"
-          onClick={doSubmit}
-          disabled={aiCorrecting || (totalQ > 0 ? answered === 0 : !freeText.trim())}
-        >
-          ✅ Soumettre
+        <button className="btn-finish" onClick={() => doSubmit(false)} disabled={aiCorrecting}>
+          Soumettre ma copie
         </button>
       </div>
     </div>
   );
 }
 
-// ── Carte de question ─────────────────────────────────────────────────────────
-function QuestionCard({ question, index, total, selected, onSelect, onPrev, onNext }) {
-  return (
-    <div className="question-card">
-      <div className="question-meta">
-        <span className="q-badge">Q {index + 1}<span className="q-total">/{total}</span></span>
-        <span className="q-ref">{question.numStr}</span>
-      </div>
-      <p className="question-text">{question.text}</p>
-      <div className="options-list">
-        {question.options.map(opt => (
-          <button key={opt.letter}
-            className={`option-card ${selected === opt.letter ? "selected" : ""}`}
-            onClick={() => onSelect(opt.letter)}
-          >
-            <span className={`option-badge ${selected === opt.letter ? "active" : ""}`}>{opt.letter}</span>
-            <span className="option-txt">{opt.text}</span>
-            {selected === opt.letter && <span className="option-tick">✓</span>}
-          </button>
-        ))}
-      </div>
-      <div className="q-nav">
-        <button className="btn-q-nav" onClick={onPrev} disabled={index === 0}>← Préc.</button>
-        <div className="q-dots">
-          {Array.from({ length: Math.min(total, 12) }, (_, i) => (
-            <span key={i} className={`q-dot ${i === index ? "active" : ""} ${i < index ? "done" : ""}`} />
-          ))}
-        </div>
-        <button className="btn-q-nav right" onClick={onNext} disabled={index === total - 1}>Suiv. →</button>
-      </div>
-    </div>
-  );
-}
-
-// ── Résultats ─────────────────────────────────────────────────────────────────
-function ResultsPage({ results, aiNote, aiCorrecting, onRetry, onExit }) {
-  const pct  = aiNote?.percentage ?? null;
+function ResultsPage({ exam, answers, aiNote, aiCorrecting, submissionError, onRetry, onExit }) {
   const note = aiNote?.note ?? null;
-
-  const gradeColor = pct === null ? "var(--text-muted)"
-    : pct >= 80 ? "#22c55e"
-    : pct >= 70 ? "#4ade80"
-    : pct >= 60 ? "#f97316"
-    : pct >= 50 ? "#fb923c"
-    : "#ef4444";
-
-  const verdict = pct === null ? ""
-    : pct >= 80 ? "Excellent ! 🎉"
-    : pct >= 70 ? "Très bien 👍"
-    : pct >= 60 ? "Assez bien"
-    : pct >= 50 ? "Peut mieux faire"
-    : "À retravailler 💪";
+  const percentage = aiNote?.percentage ?? null;
+  const color = percentage === null ? "var(--text-muted)" : percentage >= 60 ? "#22c55e" : "#ef4444";
 
   return (
     <div className="results-page">
       <div className="results-inner">
-
-        {/* Score */}
         <div className="results-score-card">
           <div className="rsc-left">
             {aiCorrecting ? (
-              <div className="rsc-grade loading">
-                <div className="rsc-spinner">⏳</div>
-                <p>Correction en cours…</p>
-              </div>
+              <div className="rsc-grade loading"><div className="rsc-spinner">⏳</div><p>Correction en cours…</p></div>
             ) : note !== null ? (
               <div className="rsc-grade">
-                <div className="rsc-note" style={{ color: gradeColor }}>{note}<span className="rsc-denom">/20</span></div>
-                <div className="rsc-pct" style={{ color: gradeColor }}>{pct}%</div>
+                <div className="rsc-note" style={{ color }}>{note}<span className="rsc-denom">/20</span></div>
+                <div className="rsc-pct" style={{ color }}>{percentage}%</div>
               </div>
             ) : (
-              <div className="rsc-grade">
-                <div className="rsc-note" style={{ color: "var(--text-muted)" }}>–</div>
-              </div>
+              <div className="rsc-grade"><div className="rsc-note">–</div></div>
             )}
           </div>
           <div className="rsc-right">
-            {verdict && <div className="rsc-verdict">{verdict}</div>}
-            {!results?.freeText && (
-              <div className="rsc-stats">
-                <div className="rsc-stat"><span className="rsc-stat-num">{results?.total || 0}</span><span className="rsc-stat-lbl">Questions</span></div>
-                <div className="rsc-stat"><span className="rsc-stat-num green">{results?.answered || 0}</span><span className="rsc-stat-lbl">Répondues</span></div>
-                <div className="rsc-stat"><span className="rsc-stat-num muted">{(results?.total || 0) - (results?.answered || 0)}</span><span className="rsc-stat-lbl">Ignorées</span></div>
-              </div>
-            )}
+            <div className="rsc-verdict">{percentage === null ? "Résultat en attente" : percentage >= 80 ? "Excellent travail !" : percentage >= 60 ? "Bon travail, continue !" : "Continue tes efforts !"}</div>
+            <p>BEPC · Sujet d'entraînement</p>
           </div>
         </div>
 
-        {/* Récap réponses */}
-        {results?.detail && (
-          <div className="results-section">
-            <h3 className="results-section-title">📋 Tes réponses</h3>
-            <div className="answers-recap-grid">
-              {results.detail.map(({ q, userLetter, skipped: sk }) => {
-                const opt = userLetter ? q.options.find(o => o.letter === userLetter) : null;
-                return (
-                  <div key={q.id} className={`ar-card ${sk ? "ar-skip" : "ar-answered"}`}>
-                    <div className="ar-head">
-                      <span className="ar-num">{q.numStr}</span>
-                      {sk
-                        ? <span className="ar-badge skip">—</span>
-                        : <span className="ar-badge ans">{userLetter}</span>
-                      }
-                    </div>
-                    <div className="ar-qtext">{q.text.length > 60 ? q.text.slice(0, 60) + "…" : q.text}</div>
-                    {!sk && opt && <div className="ar-opttext">{opt.text.length > 50 ? opt.text.slice(0, 50) + "…" : opt.text}</div>}
-                    {sk && <div className="ar-skipped-label">Non répondu</div>}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        {submissionError && <div className="exam-submission-error">{submissionError}</div>}
 
-        {/* Correction IA */}
         {aiCorrecting && (
           <div className="results-section">
             <h3 className="results-section-title">🦉 Correction de MathBot</h3>
             <div className="ai-correcting-card">
               <div className="typing-indicator">
-                <span className="typing-dot"/><span className="typing-dot"/><span className="typing-dot"/>
+                <span className="typing-dot" /><span className="typing-dot" /><span className="typing-dot" />
                 <span className="typing-text">MathBot analyse ta copie…</span>
               </div>
             </div>
@@ -428,15 +335,13 @@ function ResultsPage({ results, aiNote, aiCorrecting, onRetry, onExit }) {
         {aiNote && !aiCorrecting && (
           <div className="results-section">
             <h3 className="results-section-title">🦉 Correction de MathBot</h3>
-            <div className="ai-correction-card">
-              <RichText text={aiNote.correction} />
-            </div>
+            <div className="ai-correction-card"><RichText text={aiNote.correction} /></div>
           </div>
         )}
 
         <div className="results-actions">
           <button className="btn-retry" onClick={onRetry}>🔄 Recommencer</button>
-          <button className="btn-back"  onClick={onExit}>← Retour aux annales</button>
+          <button className="btn-back" onClick={onExit}>← Retour aux annales</button>
         </div>
       </div>
     </div>
