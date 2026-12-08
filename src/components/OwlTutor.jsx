@@ -30,7 +30,7 @@ export default function OwlTutor({ chapter, chapitres, isTalking }) {
 
   // ── Animation flottement corps ─────────────────────────────────────────────
   useEffect(() => {
-    if (!bodyRef.current) return;
+    if (!bodyRef.current || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     let t = 0;
     const step = () => {
       t += 0.025;
