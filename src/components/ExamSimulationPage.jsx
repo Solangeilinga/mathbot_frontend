@@ -237,7 +237,14 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
                       )}
                     </>
                   )}
-                  {newGroup && <h4 className="exam-exercise-heading">{question.groupTitle}</h4>}
+                  {newGroup && (
+                    <>
+                      <h4 className="exam-exercise-heading">{question.groupTitle}</h4>
+                      {question.groupInstructions?.length > 0 && (
+                        <p className="exam-part-instructions">{question.groupInstructions.join(" ")}</p>
+                      )}
+                    </>
+                  )}
                   <section className="exam-written-question">
                     <div className="exam-written-question-title">
                       <strong>{question.number}.</strong>
