@@ -1399,3 +1399,17 @@ body { font-family: "Sora", sans-serif; background: var(--bg); color: var(--text
   .exam-written-question { padding: 13px 0 16px; }
   .exam-written-options .option-card { text-align: left; }
 }
+
+.exam-paper-preamble {
+  margin: 16px auto 0;
+  max-width: 760px;
+  text-align: left;
+  font-size: .9rem;
+  line-height: 1.55;
+}
+.exam-paper-preamble p { margin: 4px 0; }
+.exam-part-instructions {
+  margin: -4px 0 14px;
+  color: var(--text-muted, #667085);
+  line-height: 1.6;
+}
