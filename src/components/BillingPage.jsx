@@ -90,7 +90,7 @@ export default function BillingPage() {
       <div className="billing-hero">
         <span className="billing-eyebrow">MATHBOT PREMIUM</span>
         <h1>Continue à progresser avec MathBot</h1>
-        <p>Choisis une formule pour soutenir le développement de MathBot et profiter de l'expérience Premium.</p>
+        <p>Choisis une formule d'abonnement pour soutenir MathBot. Les avantages Premium seront détaillés avant l'ouverture des paiements réels.</p>
       </div>
 
       {notice && <div className="billing-notice" role="status">{notice}</div>}
