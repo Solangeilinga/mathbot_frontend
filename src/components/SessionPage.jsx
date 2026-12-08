@@ -29,14 +29,20 @@ export default function SessionPage({ currentChapter, setCurrentChapter, onXPUpd
         <OwlTutor chapter={currentChapter} chapitres={chapitres} isTalking={isTalking} />
 
         {/* Onglets */}
-        <div className="session-tabs">
+        <div className="session-tabs" role="tablist" aria-label="Outils de révision">
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "chat"}
             className={`session-tab ${activeTab === "chat" ? "active" : ""}`}
             onClick={() => setActiveTab("chat")}
           >
             💬 Chat avec MathBot
           </button>
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "analyze"}
             className={`session-tab ${activeTab === "analyze" ? "active" : ""}`}
             onClick={() => setActiveTab("analyze")}
           >
