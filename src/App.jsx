@@ -18,6 +18,7 @@ export default function App() {
   );
   const [currentChapter, setCurrentChapter] = useState("Algèbre");
   const [currentExamSession, setCurrentExamSession] = useState("2025");
+  const [currentExamMode, setCurrentExamMode] = useState("annale");
   const { toast, showToast } = useToast();
   const { user, authError, authLoading, login, register, logout, updateXP } = useAuth();
   const { progression, chapitres, stats, loading: progLoading, refetch } = useProgression(user?.id);
@@ -38,10 +39,11 @@ export default function App() {
     refetch();
   };
 
-  const goToChapter = (ch, isExam = false, examSession = "2025") => {
+  const goToChapter = (ch, isExam = false, examSession = "2025", examMode = "annale") => {
     setCurrentChapter(ch);
     if (isExam) {
       setCurrentExamSession(examSession);
+      setCurrentExamMode(examMode);
       setActivePage("exam");
       showToast("Simulation d'examen lancée : " + ch);
     } else {
@@ -82,7 +84,7 @@ export default function App() {
         )}
         {activePage === "annales" && (
           <AnnalesPage
-            onStartExam={(ch, session) => goToChapter(ch, true, session)}
+            onStartExam={(ch, session, mode) => goToChapter(ch, true, session, mode)}
             showToast={showToast}
             chapitres={chapitres}
           />
@@ -91,6 +93,7 @@ export default function App() {
           <ExamSimulationPage
             chapter={currentChapter}
             session={currentExamSession}
+            mode={currentExamMode}
             onExit={exitExam}
             showToast={showToast}
             user={user}
