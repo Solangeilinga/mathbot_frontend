@@ -156,7 +156,7 @@ export default function ExerciseAnalyzer({ chapter, user, showToast, onXPUpdate 
       if (onXPUpdate) onXPUpdate(r.xp, r.niveau);
       showToast(r.message);
     } catch {
-      showToast(isCorrect ? "Bonne réponse ! +20 XP 🎉" : "Pas tout à fait ! +5 XP 💪");
+      showToast("Les XP seront attribués lorsque la correction des exercices sera validée par le serveur.");
     }
   };
 
