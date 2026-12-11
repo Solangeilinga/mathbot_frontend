@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import VoiceButton from "./VoiceButton";
 import SpeakButton from "./SpeakButton";
-import { chatAPI, progressionAPI } from "../utils/api";
+import { chatAPI, exerciseAPI } from "../utils/api";
 import { speakText } from "../utils/tts";
 import { cleanMath } from "../utils/math";
 import { renderInline } from "./RichText";
@@ -239,19 +239,41 @@ export default function ChatArea({ chapter, onXPUpdate, showToast, user, onTalki
     await callAI(t);
   };
 
-  // ── Réponse QCM ──────────────────────────────────────────────────────────
+  // QCM conversationnel : utile pour apprendre, mais sans XP car sa réponse
+  // est contenue dans le texte du chat et n'est pas une preuve serveur.
   const selectOption = async (msgId, optionLabel, isCorrect) => {
     setMessages(prev => prev.map(m => m.id === msgId ? { ...m, answered: true } : m));
     appendMessage({ role: "user", type: "text", content: `Ma réponse : ${optionLabel}` });
-    try {
-      const r = await progressionAPI.logExercice(chapter, isCorrect);
-      if (onXPUpdate) onXPUpdate(r.xp, r.niveau);
-      showToast(r.message);
-    } catch { showToast("Les XP seront attribués lorsque la correction des exercices sera validée par le serveur."); }
     const prompt = isCorrect
-      ? `${prenom ? prenom + ", b" : "B"}onne réponse "${optionLabel}" ! Explique pourquoi pas-à-pas, puis propose un exercice plus difficile.`
-      : `Réponse "${optionLabel}" incorrecte${prenom ? " " + prenom : ""}. Explique gentiment l'erreur, donne la correction pas-à-pas et encourage.`;
+      ? `${prenom ? prenom + ", b" : "B"}onne réponse "${optionLabel}" ! Explique pourquoi pas-à-pas.`
+      : `Réponse "${optionLabel}" incorrecte${prenom ? " " + prenom : ""}. Explique gentiment l'erreur et donne la correction pas-à-pas.`;
     await callAI(prompt);
+  };
+
+  const createVerifiedQuiz = async () => {
+    if (isLoading) return;
+    setIsLoading(true);
+    try {
+      const quiz = await exerciseAPI.createQuiz(chapter);
+      appendMessage({ role: "bot", type: "verifiedQuiz", quiz });
+    } catch (err) {
+      showToast(err?.message || "Impossible de créer le QCM.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const answerVerifiedQuiz = async (msgId, quizId, option) => {
+    const current = messages.find(m => m.id === msgId);
+    if (!current || current.quizResult) return;
+    try {
+      const result = await exerciseAPI.answerQuiz(quizId, option);
+      setMessages(prev => prev.map(m => m.id === msgId ? { ...m, quizResult: { ...result, selected: option } } : m));
+      if (onXPUpdate) onXPUpdate(result.totalXP, result.niveau);
+      showToast(result.correct ? `Bonne réponse ! +${result.xp} XP` : `Pas tout à fait. +${result.xp} XP`);
+    } catch (err) {
+      showToast(err?.message || "Impossible d'enregistrer ta réponse.");
+    }
   };
 
   const handleKey = e => {
@@ -282,6 +304,7 @@ export default function ChatArea({ chapter, onXPUpdate, showToast, user, onTalki
             key={msg.id}
             msg={msg}
             onSelectOption={selectOption}
+            onSelectVerifiedOption={answerVerifiedQuiz}
             onSpeak={speakMessage}
             speakingId={speakingId}
           />
@@ -290,6 +313,9 @@ export default function ChatArea({ chapter, onXPUpdate, showToast, user, onTalki
       </div>
 
       <div className="quick-row">
+        <button type="button" className="quick-btn" onClick={createVerifiedQuiz} disabled={isLoading || listening}>
+          🎯 QCM corrigé + XP
+        </button>
         {QUICK_ACTIONS.map(a => (
           <button type="button" key={a.label} className="quick-btn"
             onClick={() => sendMessage(a.text)}
@@ -365,10 +391,42 @@ function parseExercise(content) {
   };
 }
 
-function MessageBubble({ msg, onSelectOption, onSpeak, speakingId }) {
+function MessageBubble({ msg, onSelectOption, onSelectVerifiedOption, onSpeak, speakingId }) {
   const isSpeaking = speakingId === msg.id;
   if (msg.role === "user")
     return <div className="msg-user"><div className="bubble-user">{msg.content}</div></div>;
+
+  if (msg.type === "verifiedQuiz") {
+    return (
+      <div className="msg-bot">
+        <div className="bubble-bot">
+          <strong>QCM · {msg.quiz.chapitre}</strong>
+          <p>{msg.quiz.question}</p>
+          <div className="chat-options">
+            {msg.quiz.options.map(option => (
+              <button
+                type="button"
+                key={option.letter}
+                className="opt-btn"
+                disabled={Boolean(msg.quizResult)}
+                onClick={() => onSelectVerifiedOption(msg.id, msg.quiz.quizId, option.letter)}
+              >
+                <span className="opt-letter">{option.letter}</span>
+                <span className="opt-text">{renderInline(option.text)}</span>
+              </button>
+            ))}
+          </div>
+          {msg.quizResult && (
+            <div className="ea-ex-feedback">
+              {msg.quizResult.correct ? "✅ Bonne réponse !" : `❌ La bonne réponse était ${msg.quiz.correctOption || "à revoir"}.`}
+              <p>{msg.quizResult.explanation}</p>
+              <strong>+{msg.quizResult.xp} XP · Total : {msg.quizResult.totalXP} XP</strong>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   if (msg.type === "text") {
     // Pendant le streaming, on n'essaie pas encore de parser un éventuel QCM :
