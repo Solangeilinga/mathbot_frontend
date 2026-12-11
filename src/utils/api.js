@@ -151,8 +151,10 @@ export const memoryAPI = {
 
 // ─── Examen ───────────────────────────────────────────────────────────────────
 export const examAPI = {
-  logResults: (chapitre, score, total, temps) =>
-    apiFetch("/exam/results", { method: "POST", body: JSON.stringify({ chapitre, score, total, temps }) }),
+  startDemo: (session) => apiFetch("/exam/demo/start", { method: "POST", body: JSON.stringify({ session }) }),
+  completeDemo: (session) => apiFetch("/exam/demo/complete", { method: "POST", body: JSON.stringify({ session }) }),
+  logResults: (chapitre, score, total, temps, mode, session) =>
+    apiFetch("/exam/results", { method: "POST", body: JSON.stringify({ chapitre, score, total, temps, mode, session }) }),
   getHistory: (chapitre) =>
     apiFetch(chapitre ? `/exam/history/${encodeURIComponent(chapitre)}` : "/exam/history"),
   getStats: (chapitre) => apiFetch(`/exam/stats/${encodeURIComponent(chapitre)}`),
@@ -174,5 +176,20 @@ export const exerciseAPI = {
     apiFetch("/exercise/analyze", {
       method: "POST",
       body: JSON.stringify({ imageBase64, imageType, exerciseText, chapitre }),
+    }),
+};
+
+// ─── Abonnements et paiements ─────────────────────────────────────────────────
+export const billingAPI = {
+  me: () => apiFetch("/billing/me"),
+  checkout: (plan) =>
+    apiFetch("/billing/checkout", {
+      method: "POST",
+      body: JSON.stringify({ plan }),
+    }),
+  confirm: (checkout_session_id) =>
+    apiFetch("/billing/confirm", {
+      method: "POST",
+      body: JSON.stringify({ checkout_session_id }),
     }),
 };

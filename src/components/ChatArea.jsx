@@ -162,43 +162,69 @@ export default function ChatArea({ chapter, onXPUpdate, showToast, user, onTalki
   const { listening, start: startListening, stop: stopListening, supported: sttSupported } =
     useSpeechRecognition({ onResult: onVoiceResult, onError: onVoiceError });
 
-  // ── Message de bienvenue (streaming) ──────────────────────────────────────
+  // ── Restauration de l'historique, puis message de bienvenue si nécessaire ──
   useEffect(() => {
     if (initializedRef.current) return;
     initializedRef.current = true;
     setMessages([]);
     setIsLoading(true);
+    let cancelled = false;
 
-    const msgId = Date.now() + Math.random();
-    let started = false;
-
-    chatAPI.streamWelcome(chapter, {
-      onChunk: (_piece, full) => {
-        if (!started) {
-          started = true;
+    const loadHistory = async () => {
+      try {
+        const { history = [] } = await chatAPI.getHistory(chapter);
+        if (cancelled) return;
+        if (history.length) {
+          setMessages(history.map((item, index) => ({
+            id: `history-${item.created_at || index}-${index}`,
+            role: item.role === "assistant" ? "bot" : "user",
+            type: "text",
+            content: item.content,
+          })));
           setIsLoading(false);
-          appendMessage({ id: msgId, role: "bot", type: "text", content: full, streaming: true });
-        } else {
-          setMessages(prev => prev.map(m => (m.id === msgId ? { ...m, content: full } : m)));
+          return;
         }
-      },
-      onDone: (full) => {
-        setIsLoading(false);
-        setMessages(prev => prev.map(m => (m.id === msgId ? { ...m, content: full, streaming: false } : m)));
-        if (full.trim()) doSpeakRef.current(msgId, full);
-      },
-      onError: () => {
-        setIsLoading(false);
-        const fallback = prenom
-          ? `Bonjour ${prenom} ! Je suis MathBot, prêt à travailler "${chapter}" avec toi 😊`
-          : `Bonjour ! Prêt à travailler "${chapter}" ensemble 😊`;
-        if (started) {
-          setMessages(prev => prev.map(m => (m.id === msgId ? { ...m, content: fallback, streaming: false } : m)));
-        } else {
-          appendMessage({ role: "bot", type: "text", content: fallback });
-        }
-      },
-    });
+      } catch {
+        // Si l'historique n'est pas disponible, le message de bienvenue reste accessible.
+      }
+
+      if (cancelled) return;
+      const msgId = Date.now() + Math.random();
+      let started = false;
+      chatAPI.streamWelcome(chapter, {
+        onChunk: (_piece, full) => {
+          if (cancelled) return;
+          if (!started) {
+            started = true;
+            setIsLoading(false);
+            appendMessage({ id: msgId, role: "bot", type: "text", content: full, streaming: true });
+          } else {
+            setMessages(prev => prev.map(m => (m.id === msgId ? { ...m, content: full } : m)));
+          }
+        },
+        onDone: (full) => {
+          if (cancelled) return;
+          setIsLoading(false);
+          setMessages(prev => prev.map(m => (m.id === msgId ? { ...m, content: full, streaming: false } : m)));
+          if (full.trim()) doSpeakRef.current(msgId, full);
+        },
+        onError: () => {
+          if (cancelled) return;
+          setIsLoading(false);
+          const fallback = prenom
+            ? `Bonjour ${prenom} ! Je suis MathBot, prêt à travailler "${chapter}" avec toi 😊`
+            : `Bonjour ! Prêt à travailler "${chapter}" ensemble 😊`;
+          if (started) {
+            setMessages(prev => prev.map(m => (m.id === msgId ? { ...m, content: fallback, streaming: false } : m)));
+          } else {
+            appendMessage({ role: "bot", type: "text", content: fallback });
+          }
+        },
+      });
+    };
+
+    loadHistory();
+    return () => { cancelled = true; };
   }, [chapter]); // eslint-disable-line
 
   useEffect(() => () => stopAll(), [stopAll]);

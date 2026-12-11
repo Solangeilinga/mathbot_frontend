@@ -2,7 +2,7 @@ name: Frontend CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "fix/**", "feature/**", "redesign/**"]
     paths:
       - "src/**"
       - "index.html"
@@ -11,7 +11,7 @@ on:
       - "vite.config.js"
       - ".github/workflows/frontend-ci.yml"
   push:
-    branches: ["redesign/mathbot-frontend"]
+    branches: ["redesign/mathbot-frontend", "feature/**"]
     paths:
       - "src/**"
       - "index.html"

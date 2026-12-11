@@ -2,6 +2,7 @@ const PAGES = [
   { id: "dashboard", label: "Tableau de bord", short: "Accueil", icon: "⌂" },
   { id: "session", label: "Session de révision", short: "Révision", icon: "✎" },
   { id: "annales", label: "Annales BEPC", short: "Annales", icon: "▤" },
+  { id: "billing", label: "Abonnement", short: "Premium", icon: "★" },
 ];
 
 export default function Nav({ activePage, setActivePage }) {
@@ -13,7 +14,7 @@ export default function Nav({ activePage, setActivePage }) {
           <button
             key={page.id}
             type="button"
-            className={`nav-btn ${active ? "active" : ""}`}
+            className={"nav-btn " + (active ? "active" : "")}
             onClick={() => setActivePage(page.id)}
             aria-label={page.label}
             aria-current={active ? "page" : undefined}

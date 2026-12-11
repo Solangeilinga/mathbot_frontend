@@ -55,7 +55,7 @@ const fmt = s => {
   return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}`;
 };
 
-export default function ExamSimulationPage({ chapter, session = "2025", onExit, showToast }) {
+export default function ExamSimulationPage({ chapter, session = "2025", mode = "annale", onExit, showToast }) {
   const [timeLeft, setTimeLeft]   = useState(EXAM_DURATION);
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState(null);
@@ -67,6 +67,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
   const [results, setResults]     = useState(null);
   const [aiNote, setAiNote]       = useState(null);
   const [aiCorrecting, setAiCorrecting] = useState(false);
+  const [demoIsPremium, setDemoIsPremium] = useState(false);
   const [freeText, setFreeText]   = useState("");
   const timerRef  = useRef(null);
   const submitted = useRef(false);
@@ -79,11 +80,15 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
       try {
         setLoading(true);
         setError(null);
+        if (mode === "demo") {
+          const access = await examAPI.startDemo(session);
+          setDemoIsPremium(Boolean(access.isPremium));
+        }
         const data = await subjectAPI.getSubject(session, chapter);
         setSubject(data);
         setQuestions(parseSujet(data.sujet));
-      } catch {
-        setError(
+      } catch (err) {
+        setError(err?.message || 
           `Le sujet BEPC ${session} n'est pas encore disponible. ` +
           `Les sujets 2025, 2023, 2022 et 2021 sont actifs — reviens aux annales et essaie l'un d'eux.`
         );
@@ -91,11 +96,11 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
         setLoading(false);
       }
     })();
-  }, [chapter, session]);
+  }, [chapter, session, mode]);
 
   // Timer
   useEffect(() => {
-    if (!subject || phase !== "exam") return;
+    if (!subject || phase !== "exam" || mode !== "demo") return;
     timerRef.current = setInterval(() => {
       setTimeLeft(p => {
         if (p <= 1) { clearInterval(timerRef.current); doSubmit(); return 0; }
@@ -103,7 +108,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
       });
     }, 1000);
     return () => clearInterval(timerRef.current);
-  }, [subject, phase]); // eslint-disable-line
+  }, [subject, phase, mode]); // eslint-disable-line
 
   const doSubmit = useCallback(async () => {
     if (submitted.current) return;
@@ -130,8 +135,11 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
         try {
           const r = await subjectAPI.correctSubject(subject.sujet, synthAnswers);
           setAiNote(r);
-          await examAPI.logResults(chapter, r.note, 20, timeLeft);
-        } catch { /* silencieux */ }
+          await examAPI.logResults(chapter, r.note, 20, mode === "demo" ? timeLeft : 0, mode, session);
+        } catch {
+          if (mode === "demo") await examAPI.completeDemo(session).catch(() => {});
+          /* La démonstration est consommée même si la correction IA échoue. */
+        }
         finally { setAiCorrecting(false); }
       }
 
@@ -143,7 +151,10 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
         const r = await subjectAPI.correctSubject(subject.sujet, freeText);
         setAiNote(r);
         await examAPI.logResults(chapter, r.note, 20, timeLeft);
-      } catch { showToast("❌ Erreur correction IA"); }
+      } catch {
+        if (mode === "demo") await examAPI.completeDemo(session).catch(() => {});
+        showToast("❌ Erreur correction IA");
+      }
       finally { setAiCorrecting(false); }
     } else {
       showToast("⚠️ Réponds à au moins une question");
@@ -184,6 +195,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
         results={results}
         aiNote={aiNote}
         aiCorrecting={aiCorrecting}
+        allowRetry={mode !== "demo" || demoIsPremium}
         onRetry={() => {
           submitted.current = false;
           setPhase("exam"); setResults(null); setAiNote(null);
@@ -203,15 +215,17 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
       {/* Header */}
       <div className="exam-header">
         <div>
-          <div className="exam-header-title">BEPC {session} — Examen Blanc</div>
+          <div className="exam-header-title">{mode === "demo" ? `BEPC ${session} — Examen Blanc` : `Annale BEPC ${session}`}</div>
           <div className="exam-header-sub">{answered}/{totalQ} réponses</div>
         </div>
-        <div style={{ textAlign: "right" }}>
-          <div className="exam-timer" style={{ color: timerColor }}>{fmt(timeLeft)}</div>
-          <div className="exam-timer-bar">
-            <div className="exam-timer-fill" style={{ width: `${timeLeft / EXAM_DURATION * 100}%`, background: timerColor }} />
+        {mode === "demo" ? (
+          <div style={{ textAlign: "right" }}>
+            <div className="exam-timer" style={{ color: timerColor }}>{fmt(timeLeft)}</div>
+            <div className="exam-timer-bar">
+              <div className="exam-timer-fill" style={{ width: `${timeLeft / EXAM_DURATION * 100}%`, background: timerColor }} />
+            </div>
           </div>
-        </div>
+        ) : <div className="exam-header-sub">Mode entraînement · Sans chronomètre</div>}
       </div>
 
       {/* Barre progression */}
@@ -337,7 +351,7 @@ function QuestionCard({ question, index, total, selected, onSelect, onPrev, onNe
 }
 
 // ── Résultats ─────────────────────────────────────────────────────────────────
-function ResultsPage({ results, aiNote, aiCorrecting, onRetry, onExit }) {
+function ResultsPage({ results, aiNote, aiCorrecting, allowRetry = true, onRetry, onExit }) {
   const pct  = aiNote?.percentage ?? null;
   const note = aiNote?.note ?? null;
 
@@ -439,7 +453,7 @@ function ResultsPage({ results, aiNote, aiCorrecting, onRetry, onExit }) {
         )}
 
         <div className="results-actions">
-          <button type="button" className="btn-retry" onClick={onRetry}>🔄 Recommencer</button>
+          {allowRetry && <button type="button" className="btn-retry" onClick={onRetry}>🔄 Recommencer</button>}
           <button type="button" className="btn-back"  onClick={onExit}>← Retour aux annales</button>
         </div>
       </div>

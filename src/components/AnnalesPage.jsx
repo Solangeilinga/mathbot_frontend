@@ -1,3 +1,6 @@
+import { useEffect, useState } from "react";
+import { subjectAPI } from "../utils/api";
+
 // Un sujet BEPC officiel (1er tour) couvre toujours plusieurs chapitres à la
 // fois — il est donc stocké côté backend sous chapitre "Mixte" pour chaque
 // session, jamais sous un seul chapitre. Les tags "chapitres" ci-dessous sont
@@ -32,14 +35,35 @@ function scoreClass(s) {
 }
 
 export default function AnnalesPage({ onStartExam, showToast, chapitres }) {
+  const [annales, setAnnales] = useState([]);
+  const [loadingSessions, setLoadingSessions] = useState(true);
+  const [latestSession, setLatestSession] = useState("2025");
+  const [isPremium, setIsPremium] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    subjectAPI.getSessions()
+       .then(({ sessions = [], latestSession: latest, isPremium: premium = false }) => {
+        if (active) {
+          setAnnales(sessions.map((year) => ({ year: String(year), chapitres: ANNALES.find((a) => a.year === String(year))?.chapitres || ["Mixte"] })));
+          setLatestSession(String(latest || sessions[0] || "2025"));
+          setIsPremium(Boolean(premium));
+        }
+      })
+      .catch((err) => { if (active) showToast(err.message || "Impossible de charger les annales."); })
+      .finally(() => { if (active) setLoadingSessions(false); });
+    return () => { active = false; };
+  }, [showToast]);
+
   return (
     <div className="annales-page" style={{ animation: "fade-in .4s ease" }}>
       <div className="annales-card">
         <h2 className="annales-title">Annales BEPC — Burkina Faso</h2>
         <p className="annales-sub">Entraîne-toi sur les vrais sujets du BEPC</p>
+        {!isPremium && <p className="annales-sub">En Gratuit, la session la plus récente est incluse. Les sessions précédentes sont réservées à Premium.</p>}
 
-        {ANNALES.map(a => {
-          const available = a.available !== false;
+        {loadingSessions ? <p className="annales-sub">Chargement des sessions…</p> : annales.length === 0 ? <p className="annales-sub">Aucune session disponible pour le moment.</p> : annales.map(a => {
+          const available = true;
           const s = available ? getScore(a, chapitres) : null;
           return (
             <article
@@ -59,7 +83,7 @@ export default function AnnalesPage({ onStartExam, showToast, chapitres }) {
                   className="annale-start-btn"
                   onClick={e => {
                     e.stopPropagation();
-                    onStartExam("Mixte", a.year);
+                    onStartExam("Mixte", a.year, "annale");
                     showToast(`Sujet BEPC ${a.year} — Bonne chance !`);
                   }}
                 >
@@ -75,13 +99,13 @@ export default function AnnalesPage({ onStartExam, showToast, chapitres }) {
         <div className="annales-banner">
           <div>
             <div className="annales-banner-title">Mode Examen Blanc</div>
-            <div className="annales-banner-sub">2h chrono · Conditions réelles BEPC</div>
+            <div className="annales-banner-sub">2h chrono · 1 démonstration gratuite par compte</div>
           </div>
           <button
             type="button"
             className="annales-exam-btn"
             onClick={() => {
-              onStartExam("Mixte", "2025");
+              onStartExam("Mixte", latestSession, "demo");
               showToast("Mode Examen Blanc lancé !");
             }}
           >
