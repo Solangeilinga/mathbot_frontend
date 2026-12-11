@@ -180,6 +180,13 @@ export const exerciseAPI = {
       method: "POST",
       body: JSON.stringify({ imageBase64, imageType, exerciseText, chapitre }),
     }),
+  createQuiz: (chapitre, exerciseText) =>
+    apiFetch("/exercise/quiz", { method: "POST", body: JSON.stringify({ chapitre, exerciseText }) }),
+  answerQuiz: (quizId, option) =>
+    apiFetch(`/exercise/quiz/${encodeURIComponent(quizId)}/answer`, {
+      method: "POST",
+      body: JSON.stringify({ option }),
+    }),
 };
 
 // ─── Abonnements et paiements ─────────────────────────────────────────────────
