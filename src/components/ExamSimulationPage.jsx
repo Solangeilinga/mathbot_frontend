@@ -135,7 +135,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", mode = "
         try {
           const r = await subjectAPI.correctSubject(subject.sujet, synthAnswers);
           setAiNote(r);
-          await examAPI.logResults(chapter, r.note, 20, timeLeft, mode, session);
+          await examAPI.logResults(chapter, r.note, 20, mode === "demo" ? timeLeft : 0, mode, session);
         } catch {
           if (mode === "demo") await examAPI.completeDemo(session).catch(() => {});
           /* La démonstration est consommée même si la correction IA échoue. */
