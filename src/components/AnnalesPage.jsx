@@ -59,7 +59,7 @@ export default function AnnalesPage({ onStartExam, showToast, chapitres }) {
                   className="annale-start-btn"
                   onClick={e => {
                     e.stopPropagation();
-                    onStartExam("Mixte", a.year);
+                    onStartExam("Mixte", a.year, "annale");
                     showToast(`Sujet BEPC ${a.year} — Bonne chance !`);
                   }}
                 >
@@ -81,7 +81,7 @@ export default function AnnalesPage({ onStartExam, showToast, chapitres }) {
             type="button"
             className="annales-exam-btn"
             onClick={() => {
-              onStartExam("Mixte", "2025");
+              onStartExam("Mixte", "2025", "demo");
               showToast("Mode Examen Blanc lancé !");
             }}
           >
