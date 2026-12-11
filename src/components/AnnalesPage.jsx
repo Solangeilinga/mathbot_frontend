@@ -38,14 +38,16 @@ export default function AnnalesPage({ onStartExam, showToast, chapitres }) {
   const [annales, setAnnales] = useState([]);
   const [loadingSessions, setLoadingSessions] = useState(true);
   const [latestSession, setLatestSession] = useState("2025");
+  const [isPremium, setIsPremium] = useState(false);
 
   useEffect(() => {
     let active = true;
     subjectAPI.getSessions()
-       .then(({ sessions = [], latestSession: latest }) => {
+       .then(({ sessions = [], latestSession: latest, isPremium: premium = false }) => {
         if (active) {
           setAnnales(sessions.map((year) => ({ year: String(year), chapitres: ANNALES.find((a) => a.year === String(year))?.chapitres || ["Mixte"] })));
           setLatestSession(String(latest || sessions[0] || "2025"));
+          setIsPremium(Boolean(premium));
         }
       })
       .catch((err) => { if (active) showToast(err.message || "Impossible de charger les annales."); })
@@ -58,6 +60,7 @@ export default function AnnalesPage({ onStartExam, showToast, chapitres }) {
       <div className="annales-card">
         <h2 className="annales-title">Annales BEPC — Burkina Faso</h2>
         <p className="annales-sub">Entraîne-toi sur les vrais sujets du BEPC</p>
+        {!isPremium && <p className="annales-sub">En Gratuit, la session la plus récente est incluse. Les sessions précédentes sont réservées à Premium.</p>}
 
         {loadingSessions ? <p className="annales-sub">Chargement des sessions…</p> : annales.length === 0 ? <p className="annales-sub">Aucune session disponible pour le moment.</p> : annales.map(a => {
           const available = true;
