@@ -67,6 +67,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", mode = "
   const [results, setResults]     = useState(null);
   const [aiNote, setAiNote]       = useState(null);
   const [aiCorrecting, setAiCorrecting] = useState(false);
+  const [demoIsPremium, setDemoIsPremium] = useState(false);
   const [freeText, setFreeText]   = useState("");
   const timerRef  = useRef(null);
   const submitted = useRef(false);
@@ -79,7 +80,10 @@ export default function ExamSimulationPage({ chapter, session = "2025", mode = "
       try {
         setLoading(true);
         setError(null);
-        if (mode === "demo") await examAPI.startDemo(session);
+        if (mode === "demo") {
+          const access = await examAPI.startDemo(session);
+          setDemoIsPremium(Boolean(access.isPremium));
+        }
         const data = await subjectAPI.getSubject(session, chapter);
         setSubject(data);
         setQuestions(parseSujet(data.sujet));
@@ -185,6 +189,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", mode = "
         results={results}
         aiNote={aiNote}
         aiCorrecting={aiCorrecting}
+        allowRetry={mode !== "demo" || demoIsPremium}
         onRetry={() => {
           submitted.current = false;
           setPhase("exam"); setResults(null); setAiNote(null);
@@ -338,7 +343,7 @@ function QuestionCard({ question, index, total, selected, onSelect, onPrev, onNe
 }
 
 // ── Résultats ─────────────────────────────────────────────────────────────────
-function ResultsPage({ results, aiNote, aiCorrecting, onRetry, onExit }) {
+function ResultsPage({ results, aiNote, aiCorrecting, allowRetry = true, onRetry, onExit }) {
   const pct  = aiNote?.percentage ?? null;
   const note = aiNote?.note ?? null;
 
@@ -440,7 +445,7 @@ function ResultsPage({ results, aiNote, aiCorrecting, onRetry, onExit }) {
         )}
 
         <div className="results-actions">
-          <button type="button" className="btn-retry" onClick={onRetry}>🔄 Recommencer</button>
+          {allowRetry && <button type="button" className="btn-retry" onClick={onRetry}>🔄 Recommencer</button>}
           <button type="button" className="btn-back"  onClick={onExit}>← Retour aux annales</button>
         </div>
       </div>
