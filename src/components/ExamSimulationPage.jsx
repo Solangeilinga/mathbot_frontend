@@ -131,7 +131,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", mode = "
         try {
           const r = await subjectAPI.correctSubject(subject.sujet, synthAnswers);
           setAiNote(r);
-          await examAPI.logResults(chapter, r.note, 20, timeLeft);
+          await examAPI.logResults(chapter, r.note, 20, timeLeft, mode, session);
         } catch { /* silencieux */ }
         finally { setAiCorrecting(false); }
       }
