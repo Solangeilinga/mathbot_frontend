@@ -136,7 +136,10 @@ export default function ExamSimulationPage({ chapter, session = "2025", mode = "
           const r = await subjectAPI.correctSubject(subject.sujet, synthAnswers);
           setAiNote(r);
           await examAPI.logResults(chapter, r.note, 20, timeLeft, mode, session);
-        } catch { /* silencieux */ }
+        } catch {
+          if (mode === "demo") await examAPI.completeDemo(session).catch(() => {});
+          /* La démonstration est consommée même si la correction IA échoue. */
+        }
         finally { setAiCorrecting(false); }
       }
 
@@ -148,7 +151,10 @@ export default function ExamSimulationPage({ chapter, session = "2025", mode = "
         const r = await subjectAPI.correctSubject(subject.sujet, freeText);
         setAiNote(r);
         await examAPI.logResults(chapter, r.note, 20, timeLeft);
-      } catch { showToast("❌ Erreur correction IA"); }
+      } catch {
+        if (mode === "demo") await examAPI.completeDemo(session).catch(() => {});
+        showToast("❌ Erreur correction IA");
+      }
       finally { setAiCorrecting(false); }
     } else {
       showToast("⚠️ Réponds à au moins une question");
