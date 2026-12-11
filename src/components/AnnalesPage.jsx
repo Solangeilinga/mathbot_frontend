@@ -1,3 +1,6 @@
+import { useEffect, useState } from "react";
+import { subjectAPI } from "../utils/api";
+
 // Un sujet BEPC officiel (1er tour) couvre toujours plusieurs chapitres à la
 // fois — il est donc stocké côté backend sous chapitre "Mixte" pour chaque
 // session, jamais sous un seul chapitre. Les tags "chapitres" ci-dessous sont
@@ -32,14 +35,28 @@ function scoreClass(s) {
 }
 
 export default function AnnalesPage({ onStartExam, showToast, chapitres }) {
+  const [annales, setAnnales] = useState([]);
+  const [loadingSessions, setLoadingSessions] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    subjectAPI.getSessions()
+      .then(({ sessions = [] }) => {
+        if (active) setAnnales(sessions.map((year) => ({ year: String(year), chapitres: ANNALES.find((a) => a.year === String(year))?.chapitres || ["Mixte"] })));
+      })
+      .catch((err) => { if (active) showToast(err.message || "Impossible de charger les annales."); })
+      .finally(() => { if (active) setLoadingSessions(false); });
+    return () => { active = false; };
+  }, [showToast]);
+
   return (
     <div className="annales-page" style={{ animation: "fade-in .4s ease" }}>
       <div className="annales-card">
         <h2 className="annales-title">Annales BEPC — Burkina Faso</h2>
         <p className="annales-sub">Entraîne-toi sur les vrais sujets du BEPC</p>
 
-        {ANNALES.map(a => {
-          const available = a.available !== false;
+        {loadingSessions ? <p className="annales-sub">Chargement des sessions…</p> : annales.length === 0 ? <p className="annales-sub">Aucune session disponible pour le moment.</p> : annales.map(a => {
+          const available = true;
           const s = available ? getScore(a, chapitres) : null;
           return (
             <article
