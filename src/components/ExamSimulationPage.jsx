@@ -68,6 +68,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", mode = "
   const [aiNote, setAiNote]       = useState(null);
   const [aiCorrecting, setAiCorrecting] = useState(false);
   const [demoIsPremium, setDemoIsPremium] = useState(false);
+  const [attemptId, setAttemptId] = useState(null);
   const [freeText, setFreeText]   = useState("");
   const timerRef  = useRef(null);
   const submitted = useRef(false);
@@ -80,11 +81,10 @@ export default function ExamSimulationPage({ chapter, session = "2025", mode = "
       try {
         setLoading(true);
         setError(null);
-        if (mode === "demo") {
-          const access = await examAPI.startDemo(session);
-          setDemoIsPremium(Boolean(access.isPremium));
-        }
         const data = await subjectAPI.getSubject(session, chapter);
+        const attempt = await examAPI.startAttempt(data.id, mode);
+        setDemoIsPremium(Boolean(attempt.isPremium));
+        setAttemptId(attempt.attemptId);
         setSubject(data);
         setQuestions(parseSujet(data.sujet));
       } catch (err) {
@@ -111,56 +111,62 @@ export default function ExamSimulationPage({ chapter, session = "2025", mode = "
   }, [subject, phase, mode]); // eslint-disable-line
 
   const doSubmit = useCallback(async () => {
-    if (submitted.current) return;
+    if (submitted.current || !attemptId) return;
     submitted.current = true;
     clearInterval(timerRef.current);
 
+    let submissionText = "";
+    let resultDetail = null;
+    let answered = 0;
+
     if (questions.length > 0) {
-      const detail = questions.map(q => ({
+      resultDetail = questions.map(q => ({
         q,
         userLetter: answers[q.id] || null,
-        skipped:    !answers[q.id],
+        skipped: !answers[q.id],
       }));
-      const answered = detail.filter(d => !d.skipped).length;
-      setResults({ detail, answered, total: questions.length });
-      setPhase("results");
-
-      if (subject && answered > 0) {
-        setAiCorrecting(true);
-        const synthAnswers = detail.map(d => {
-          if (d.skipped) return `Q${d.q.id} (${d.q.numStr}): Non répondu`;
-          const opt = d.q.options.find(o => o.letter === d.userLetter);
-          return `Q${d.q.id} (${d.q.numStr}): ${d.userLetter}. ${opt?.text || ""}`;
-        }).join("\n");
-        try {
-          const r = await subjectAPI.correctSubject(subject.sujet, synthAnswers);
-          setAiNote(r);
-          await examAPI.logResults(chapter, r.note, 20, mode === "demo" ? timeLeft : 0, mode, session);
-        } catch {
-          if (mode === "demo") await examAPI.completeDemo(session).catch(() => {});
-          /* La démonstration est consommée même si la correction IA échoue. */
-        }
-        finally { setAiCorrecting(false); }
+      answered = resultDetail.filter(d => !d.skipped).length;
+      if (answered === 0) {
+        showToast("⚠️ Réponds à au moins une question");
+        submitted.current = false;
+        return;
       }
-
-    } else if (freeText.trim() && subject) {
-      setPhase("results");
+      submissionText = resultDetail.map(d => {
+        if (d.skipped) return `Q${d.q.id} (${d.q.numStr}): Non répondu`;
+        const opt = d.q.options.find(o => o.letter === d.userLetter);
+        return `Q${d.q.id} (${d.q.numStr}): ${d.userLetter}. ${opt?.text || ""}`;
+      }).join("\n");
+      setResults({ detail: resultDetail, answered, total: questions.length });
+    } else if (freeText.trim()) {
+      submissionText = freeText.trim();
       setResults({ freeText: true, answered: 1, total: 1 });
-      setAiCorrecting(true);
-      try {
-        const r = await subjectAPI.correctSubject(subject.sujet, freeText);
-        setAiNote(r);
-        await examAPI.logResults(chapter, r.note, 20, timeLeft);
-      } catch {
-        if (mode === "demo") await examAPI.completeDemo(session).catch(() => {});
-        showToast("❌ Erreur correction IA");
-      }
-      finally { setAiCorrecting(false); }
     } else {
-      showToast("⚠️ Réponds à au moins une question");
+      showToast("⚠️ Rédige au moins une réponse");
       submitted.current = false;
+      return;
     }
-  }, [questions, answers, freeText, subject, chapter, timeLeft, showToast]);
+
+    setPhase("results");
+    setAiCorrecting(true);
+    try {
+      const r = await examAPI.submitAttempt(attemptId, submissionText, mode === "demo" ? timeLeft : 0);
+      setAiNote({
+        note: r.note,
+        percentage: r.percentage,
+        correction: r.correction,
+        xpGagne: r.xpGagne,
+        totalXP: r.totalXP,
+        niveau: r.niveau,
+        verified: r.verified,
+      });
+    } catch (err) {
+      showToast(err?.message || "❌ Erreur lors de la correction");
+      setPhase("exam");
+      submitted.current = false;
+    } finally {
+      setAiCorrecting(false);
+    }
+  }, [questions, answers, freeText, attemptId, timeLeft, mode, showToast]);
 
   const selectAnswer = useCallback((qId, letter) => {
     setAnswers(p => ({ ...p, [qId]: letter }));
@@ -200,6 +206,8 @@ export default function ExamSimulationPage({ chapter, session = "2025", mode = "
           submitted.current = false;
           setPhase("exam"); setResults(null); setAiNote(null);
           setAnswers({}); setCurrentQ(0); setTimeLeft(EXAM_DURATION); setFreeText("");
+          setAttemptId(null);
+          showToast("Pour recommencer, quitte puis relance cette annale afin de créer une nouvelle tentative.");
         }}
         onExit={onExit}
       />
