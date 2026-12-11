@@ -133,8 +133,9 @@ export default function ExamSimulationPage({ chapter, session = "2025", mode = "
       }
       submissionText = resultDetail.map(d => {
         if (d.skipped) return `Q${d.q.id} (${d.q.numStr}): Non répondu`;
-        const opt = d.q.options.find(o => o.letter === d.userLetter);
-        return `Q${d.q.id} (${d.q.numStr}): ${d.userLetter}. ${opt?.text || ""}`;
+        // Ne pas renvoyer le texte d'option fourni par le navigateur :
+        // le serveur dispose du sujet original et recalcule la correction.
+        return `Q${d.q.id} (${d.q.numStr}): ${d.userLetter}`;
       }).join("\n");
       setResults({ detail: resultDetail, answered, total: questions.length });
     } else if (freeText.trim()) {
