@@ -418,7 +418,7 @@ function MessageBubble({ msg, onSelectOption, onSelectVerifiedOption, onSpeak, s
           </div>
           {msg.quizResult && (
             <div className="ea-ex-feedback">
-              {msg.quizResult.correct ? "✅ Bonne réponse !" : `❌ La bonne réponse était ${msg.quiz.correctOption || "à revoir"}.`}
+              {msg.quizResult.correct ? "✅ Bonne réponse !" : `❌ La bonne réponse était ${msg.quizResult.correctOption || "à revoir"}.`}
               <p>{msg.quizResult.explanation}</p>
               <strong>+{msg.quizResult.xp} XP · Total : {msg.quizResult.totalXP} XP</strong>
             </div>
