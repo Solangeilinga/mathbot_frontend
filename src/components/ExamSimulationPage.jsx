@@ -55,7 +55,7 @@ const fmt = s => {
   return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}`;
 };
 
-export default function ExamSimulationPage({ chapter, session = "2025", onExit, showToast }) {
+export default function ExamSimulationPage({ chapter, session = "2025", mode = "annale", onExit, showToast }) {
   const [timeLeft, setTimeLeft]   = useState(EXAM_DURATION);
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState(null);
@@ -79,11 +79,12 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
       try {
         setLoading(true);
         setError(null);
+        if (mode === "demo") await examAPI.startDemo(session);
         const data = await subjectAPI.getSubject(session, chapter);
         setSubject(data);
         setQuestions(parseSujet(data.sujet));
-      } catch {
-        setError(
+      } catch (err) {
+        setError(err?.message || 
           `Le sujet BEPC ${session} n'est pas encore disponible. ` +
           `Les sujets 2025, 2023, 2022 et 2021 sont actifs — reviens aux annales et essaie l'un d'eux.`
         );
@@ -91,7 +92,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
         setLoading(false);
       }
     })();
-  }, [chapter, session]);
+  }, [chapter, session, mode]);
 
   // Timer
   useEffect(() => {
