@@ -1797,3 +1797,13 @@ button, .chapter-card, .sidebar-item, .annale-item { transition-duration:.2s; }
   .billing-plan-note { min-height:0; }
   .billing-current { align-items:flex-start; }
 }
+
+
+.billing-credits { max-width:680px; margin:0 auto 18px; padding:15px 16px; border:1px solid rgba(232,160,32,.2); border-radius:13px; background:rgba(232,160,32,.045); }
+.billing-credits-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.billing-credits-heading>div { display:flex; flex-direction:column; gap:5px; }
+.billing-credits-heading strong { font-size:14px; }
+.billing-credits-total { color:var(--text-muted); font-size:11px; white-space:nowrap; }
+.billing-credits-track { height:7px; margin:13px 0 8px; overflow:hidden; border-radius:99px; background:rgba(255,255,255,.08); }
+.billing-credits-track span { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,var(--gold),var(--gold-light)); transition:width .25s ease; }
+.billing-credits>p { color:var(--text-muted); font-size:10px; }
