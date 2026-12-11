@@ -407,6 +407,11 @@ function ResultsPage({ results, aiNote, aiCorrecting, allowRetry = true, onRetry
           </div>
           <div className="rsc-right">
             {verdict && <div className="rsc-verdict">{verdict}</div>}
+            {aiNote?.verified && (
+              <div className="rsc-verdict" style={{ marginTop: 8, color: "var(--gold-light)" }}>
+                +{aiNote.xpGagne} XP · Niveau {aiNote.niveau}
+              </div>
+            )}
             {!results?.freeText && (
               <div className="rsc-stats">
                 <div className="rsc-stat"><span className="rsc-stat-num">{results?.total || 0}</span><span className="rsc-stat-lbl">Questions</span></div>
