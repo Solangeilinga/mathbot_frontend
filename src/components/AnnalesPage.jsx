@@ -96,7 +96,7 @@ export default function AnnalesPage({ onStartExam, showToast, chapitres }) {
         <div className="annales-banner">
           <div>
             <div className="annales-banner-title">Mode Examen Blanc</div>
-            <div className="annales-banner-sub">2h chrono · Conditions réelles BEPC</div>
+            <div className="annales-banner-sub">2h chrono · 1 démonstration gratuite par compte</div>
           </div>
           <button
             type="button"
