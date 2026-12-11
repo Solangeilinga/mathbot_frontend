@@ -100,7 +100,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", mode = "
 
   // Timer
   useEffect(() => {
-    if (!subject || phase !== "exam") return;
+    if (!subject || phase !== "exam" || mode !== "demo") return;
     timerRef.current = setInterval(() => {
       setTimeLeft(p => {
         if (p <= 1) { clearInterval(timerRef.current); doSubmit(); return 0; }
@@ -108,7 +108,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", mode = "
       });
     }, 1000);
     return () => clearInterval(timerRef.current);
-  }, [subject, phase]); // eslint-disable-line
+  }, [subject, phase, mode]); // eslint-disable-line
 
   const doSubmit = useCallback(async () => {
     if (submitted.current) return;
@@ -209,15 +209,17 @@ export default function ExamSimulationPage({ chapter, session = "2025", mode = "
       {/* Header */}
       <div className="exam-header">
         <div>
-          <div className="exam-header-title">BEPC {session} — Examen Blanc</div>
+          <div className="exam-header-title">{mode === "demo" ? `BEPC ${session} — Examen Blanc` : `Annale BEPC ${session}`}</div>
           <div className="exam-header-sub">{answered}/{totalQ} réponses</div>
         </div>
-        <div style={{ textAlign: "right" }}>
-          <div className="exam-timer" style={{ color: timerColor }}>{fmt(timeLeft)}</div>
-          <div className="exam-timer-bar">
-            <div className="exam-timer-fill" style={{ width: `${timeLeft / EXAM_DURATION * 100}%`, background: timerColor }} />
+        {mode === "demo" ? (
+          <div style={{ textAlign: "right" }}>
+            <div className="exam-timer" style={{ color: timerColor }}>{fmt(timeLeft)}</div>
+            <div className="exam-timer-bar">
+              <div className="exam-timer-fill" style={{ width: `${timeLeft / EXAM_DURATION * 100}%`, background: timerColor }} />
+            </div>
           </div>
-        </div>
+        ) : <div className="exam-header-sub">Mode entraînement · Sans chronomètre</div>}
       </div>
 
       {/* Barre progression */}
