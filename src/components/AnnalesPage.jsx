@@ -37,12 +37,16 @@ function scoreClass(s) {
 export default function AnnalesPage({ onStartExam, showToast, chapitres }) {
   const [annales, setAnnales] = useState([]);
   const [loadingSessions, setLoadingSessions] = useState(true);
+  const [latestSession, setLatestSession] = useState("2025");
 
   useEffect(() => {
     let active = true;
     subjectAPI.getSessions()
-      .then(({ sessions = [] }) => {
-        if (active) setAnnales(sessions.map((year) => ({ year: String(year), chapitres: ANNALES.find((a) => a.year === String(year))?.chapitres || ["Mixte"] })));
+       .then(({ sessions = [], latestSession: latest }) => {
+        if (active) {
+          setAnnales(sessions.map((year) => ({ year: String(year), chapitres: ANNALES.find((a) => a.year === String(year))?.chapitres || ["Mixte"] })));
+          setLatestSession(String(latest || sessions[0] || "2025"));
+        }
       })
       .catch((err) => { if (active) showToast(err.message || "Impossible de charger les annales."); })
       .finally(() => { if (active) setLoadingSessions(false); });
@@ -98,7 +102,7 @@ export default function AnnalesPage({ onStartExam, showToast, chapitres }) {
             type="button"
             className="annales-exam-btn"
             onClick={() => {
-              onStartExam("Mixte", "2025", "demo");
+              onStartExam("Mixte", latestSession, "demo");
               showToast("Mode Examen Blanc lancé !");
             }}
           >
