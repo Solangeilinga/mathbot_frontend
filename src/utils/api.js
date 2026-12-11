@@ -151,10 +151,13 @@ export const memoryAPI = {
 
 // ─── Examen ───────────────────────────────────────────────────────────────────
 export const examAPI = {
-  startDemo: (session) => apiFetch("/exam/demo/start", { method: "POST", body: JSON.stringify({ session }) }),
-  completeDemo: (session) => apiFetch("/exam/demo/complete", { method: "POST", body: JSON.stringify({ session }) }),
-  logResults: (chapitre, score, total, temps, mode, session) =>
-    apiFetch("/exam/results", { method: "POST", body: JSON.stringify({ chapitre, score, total, temps, mode, session }) }),
+  startAttempt: (subjectId, mode = "annale") =>
+    apiFetch("/exam/attempts", { method: "POST", body: JSON.stringify({ subjectId, mode }) }),
+  submitAttempt: (attemptId, answers, timeRemaining = 0) =>
+    apiFetch(`/exam/attempts/${encodeURIComponent(attemptId)}/submit`, {
+      method: "POST",
+      body: JSON.stringify({ answers, timeRemaining }),
+    }),
   getHistory: (chapitre) =>
     apiFetch(chapitre ? `/exam/history/${encodeURIComponent(chapitre)}` : "/exam/history"),
   getStats: (chapitre) => apiFetch(`/exam/stats/${encodeURIComponent(chapitre)}`),
