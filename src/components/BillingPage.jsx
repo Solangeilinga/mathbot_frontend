@@ -84,6 +84,10 @@ export default function BillingPage() {
   };
 
   const subscription = account?.subscription;
+  const credits = account?.credits;
+  const creditPercent = credits?.allowance > 0
+    ? Math.min(100, Math.round((credits.spent / credits.allowance) * 100))
+    : 0;
 
   return (
     <section className="billing-page">
@@ -109,6 +113,22 @@ export default function BillingPage() {
               </div>
               <span className="billing-active-pill">Actif</span>
             </div>
+          )}
+
+          {credits && (
+            <section className="billing-credits" aria-label="Budget mensuel de crédits IA">
+              <div className="billing-credits-heading">
+                <div>
+                  <span className="billing-current-label">BUDGET IA DU MOIS</span>
+                  <strong>{Number(credits.remaining || 0).toLocaleString("fr-FR")} crédits restants</strong>
+                </div>
+                <span className="billing-credits-total">{Number(credits.allowance || 0).toLocaleString("fr-FR")} crédits</span>
+              </div>
+              <div className="billing-credits-track" role="progressbar" aria-label="Crédits IA utilisés" aria-valuemin={0} aria-valuemax={100} aria-valuenow={creditPercent}>
+                <span style={{ width: `${creditPercent}%` }} />
+              </div>
+              <p>{Number(credits.spent || 0).toLocaleString("fr-FR")} utilisés · Renouvellement le {formatDate(credits.refreshAt)}</p>
+            </section>
           )}
 
           <div className="billing-plan-grid">
