@@ -202,12 +202,17 @@ export default function ExamSimulationPage({ chapter, session = "2025", mode = "
         aiNote={aiNote}
         aiCorrecting={aiCorrecting}
         allowRetry={mode !== "demo" || demoIsPremium}
-        onRetry={() => {
-          submitted.current = false;
-          setPhase("exam"); setResults(null); setAiNote(null);
-          setAnswers({}); setCurrentQ(0); setTimeLeft(EXAM_DURATION); setFreeText("");
-          setAttemptId(null);
-          showToast("Pour recommencer, quitte puis relance cette annale afin de créer une nouvelle tentative.");
+        onRetry={async () => {
+          try {
+            const attempt = await examAPI.startAttempt(subject.id, mode);
+            setAttemptId(attempt.attemptId);
+            setDemoIsPremium(Boolean(attempt.isPremium));
+            submitted.current = false;
+            setPhase("exam"); setResults(null); setAiNote(null);
+            setAnswers({}); setCurrentQ(0); setTimeLeft(EXAM_DURATION); setFreeText("");
+          } catch (err) {
+            showToast(err?.message || "Impossible de recommencer cet examen.");
+          }
         }}
         onExit={onExit}
       />
