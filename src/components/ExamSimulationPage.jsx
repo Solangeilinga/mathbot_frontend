@@ -72,6 +72,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", mode = "
   const [freeText, setFreeText]   = useState("");
   const timerRef  = useRef(null);
   const submitted = useRef(false);
+  const doSubmitRef = useRef(null);
 
   // Charge le sujet demandé (session + chapitre exacts) — pas de repli silencieux
   // sur un autre sujet : mieux vaut dire clairement "pas encore disponible" que
@@ -103,14 +104,20 @@ export default function ExamSimulationPage({ chapter, session = "2025", mode = "
     if (!subject || phase !== "exam" || mode !== "demo") return;
     timerRef.current = setInterval(() => {
       setTimeLeft(p => {
-        if (p <= 1) { clearInterval(timerRef.current); doSubmit(); return 0; }
+        if (p <= 1) {
+          clearInterval(timerRef.current);
+          // Read the latest callback so the timer never submits stale answers
+          // or a callback captured before the server attempt was created.
+          doSubmitRef.current?.({ force: true });
+          return 0;
+        }
         return p - 1;
       });
     }, 1000);
     return () => clearInterval(timerRef.current);
   }, [subject, phase, mode]); // eslint-disable-line
 
-  const doSubmit = useCallback(async () => {
+  const doSubmit = useCallback(async ({ force = false } = {}) => {
     if (submitted.current || !attemptId) return;
     submitted.current = true;
     clearInterval(timerRef.current);
@@ -126,7 +133,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", mode = "
         skipped: !answers[q.id],
       }));
       answered = resultDetail.filter(d => !d.skipped).length;
-      if (answered === 0) {
+      if (answered === 0 && !force) {
         showToast("⚠️ Réponds à au moins une question");
         submitted.current = false;
         return;
@@ -141,6 +148,10 @@ export default function ExamSimulationPage({ chapter, session = "2025", mode = "
     } else if (freeText.trim()) {
       submissionText = freeText.trim();
       setResults({ freeText: true, answered: 1, total: 1 });
+    } else if (force) {
+      // A timeout must close the server attempt even when the student left it blank.
+      submissionText = "Aucune réponse fournie par l'élève.";
+      setResults({ freeText: true, answered: 0, total: 1 });
     } else {
       showToast("⚠️ Rédige au moins une réponse");
       submitted.current = false;
@@ -168,6 +179,9 @@ export default function ExamSimulationPage({ chapter, session = "2025", mode = "
       setAiCorrecting(false);
     }
   }, [questions, answers, freeText, attemptId, timeLeft, mode, showToast]);
+
+  // Keep the timer pointed at the newest callback after answers/state change.
+  doSubmitRef.current = doSubmit;
 
   const selectAnswer = useCallback((qId, letter) => {
     setAnswers(p => ({ ...p, [qId]: letter }));
