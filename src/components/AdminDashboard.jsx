@@ -7,6 +7,7 @@ const TABS = [
   ["payments", "Paiements"],
   ["ai", "Consommation IA"],
   ["audit", "Journal d'activité"],
+  ["learning", "Pédagogie"],
 ];
 const number = value => Number(value || 0).toLocaleString("fr-FR");
 const money = value => number(value) + " FCFA";
@@ -18,6 +19,7 @@ export default function AdminDashboard({ currentUser }) {
   const [payments, setPayments] = useState([]);
   const [usage, setUsage] = useState([]);
   const [logs, setLogs] = useState([]);
+  const [learning, setLearning] = useState(null);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -31,6 +33,7 @@ export default function AdminDashboard({ currentUser }) {
       if (tab === "payments") setPayments((await adminAPI.payments()).payments || []);
       if (tab === "ai") setUsage((await adminAPI.aiUsage()).usage || []);
       if (tab === "audit") setLogs((await adminAPI.auditLogs()).logs || []);
+      if (tab === "learning") setLearning(await adminAPI.learning());
     } catch (err) {
       setError(err.message || "Impossible de charger les données.");
     } finally { setLoading(false); }
@@ -83,12 +86,13 @@ export default function AdminDashboard({ currentUser }) {
                   <select value={user.role} disabled={busyId === user.id} onChange={e => changeRole(user, e.target.value)}><option value="student">Élève</option><option value="support">Support</option><option value="admin">Admin</option></select> : user.role}</td>
                 <td><span className={"admin-status " + user.account_status}>{user.account_status === "active" ? "Actif" : "Suspendu"}</span></td>
                 <td>{number(user.xp)}</td><td>{user.is_premium ? "Oui" : "Non"}</td>
-                <td>{user.role !== "super_admin" && user.id !== currentUser?.id && <button className="admin-action" disabled={busyId === user.id} onClick={() => changeStatus(user)}>{user.account_status === "active" ? "Suspendre" : "Réactiver"}</button>}</td>
+                <td>{currentUser?.role !== "support" && user.role !== "super_admin" && user.id !== currentUser?.id && <button className="admin-action" disabled={busyId === user.id} onClick={() => changeStatus(user)}>{user.account_status === "active" ? "Suspendre" : "Réactiver"}</button>}</td>
               </tr>)}</tbody></table>{users.length === 0 && <p className="admin-empty">Aucun utilisateur trouvé.</p>}</div>
           </div>}
           {tab === "payments" && <DataTable title="Derniers paiements" columns={["Client", "Formule", "Montant", "Statut", "Date"]} rows={payments.map(p => [p.email, p.plan_code, money(p.amount), p.status, new Date(p.created_at).toLocaleString("fr-FR")])} />}
           {tab === "ai" && <DataTable title="Dernières utilisations IA" columns={["Utilisateur", "Fonction", "Fournisseur / modèle", "Tokens", "Coût USD", "Statut"]} rows={usage.map(u => [u.email || "Compte supprimé", u.feature, u.provider + " / " + u.model, number(u.total_tokens), u.estimated_cost_usd == null ? "—" : "$" + u.estimated_cost_usd, u.status])} />}
           {tab === "audit" && <DataTable title="Journal des actions administratives" columns={["Date", "Administrateur", "Action", "Utilisateur ciblé", "Détails"]} rows={logs.map(log => [new Date(log.created_at).toLocaleString("fr-FR"), log.actor_email || "Compte supprimé", log.action, log.target_user_id || "—", JSON.stringify(log.details)])} />}
+          {tab === "learning" && learning && <><div className="admin-metrics"><Metric label="Annales disponibles" value={number(learning.content?.exam_subjects)} note="Sujets enregistrés" /><Metric label="QCM générés" value={number(learning.content?.quizzes)} note="Entraînements enregistrés" /><Metric label="Sessions de révision" value={number(learning.progress?.sessions)} note="Toutes classes confondues" /><Metric label="Exercices réalisés" value={number(learning.progress?.exercises)} note={number(learning.progress?.successes) + " réussites enregistrées"} /></div><DataTable title="Tentatives d'examen par statut" columns={["Statut", "Nombre"]} rows={(learning.attempts || []).map(item => [item.status, number(item.total)])} /></>}
         </>
       )}
     </section>
