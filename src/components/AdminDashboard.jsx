@@ -13,7 +13,7 @@ const number = value => Number(value || 0).toLocaleString("fr-FR");
 const money = value => number(value) + " FCFA";
 
 export default function AdminDashboard({ currentUser }) {
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState(currentUser?.role === "support" ? "users" : "overview");
   const [overview, setOverview] = useState(null);
   const [users, setUsers] = useState([]);
   const [payments, setPayments] = useState([]);
@@ -65,7 +65,7 @@ export default function AdminDashboard({ currentUser }) {
         <button className="admin-refresh" onClick={load} disabled={loading}>↻ Actualiser</button>
       </div>
       <div className="admin-tabs" role="tablist">
-        {TABS.map(([id, label]) => <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>)}
+        {TABS.filter(([id]) => currentUser?.role !== "support" || ["users", "learning"].includes(id)).map(([id, label]) => <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>)}
       </div>
       {error && <div className="admin-error" role="alert">{error}</div>}
       {loading ? <div className="admin-loading">Chargement des données…</div> : (
@@ -86,7 +86,7 @@ export default function AdminDashboard({ currentUser }) {
                   <select value={user.role} disabled={busyId === user.id} onChange={e => changeRole(user, e.target.value)}><option value="student">Élève</option><option value="support">Support</option><option value="admin">Admin</option></select> : user.role}</td>
                 <td><span className={"admin-status " + user.account_status}>{user.account_status === "active" ? "Actif" : "Suspendu"}</span></td>
                 <td>{number(user.xp)}</td><td>{user.is_premium ? "Oui" : "Non"}</td>
-                <td>{currentUser?.role !== "support" && user.role !== "super_admin" && user.id !== currentUser?.id && <button className="admin-action" disabled={busyId === user.id} onClick={() => changeStatus(user)}>{user.account_status === "active" ? "Suspendre" : "Réactiver"}</button>}</td>
+                <td>{currentUser?.role !== "support" && (currentUser?.role === "super_admin" || !["admin", "super_admin"].includes(user.role)) && user.id !== currentUser?.id && <button className="admin-action" disabled={busyId === user.id} onClick={() => changeStatus(user)}>{user.account_status === "active" ? "Suspendre" : "Réactiver"}</button>}</td>
               </tr>)}</tbody></table>{users.length === 0 && <p className="admin-empty">Aucun utilisateur trouvé.</p>}</div>
           </div>}
           {tab === "payments" && <DataTable title="Derniers paiements" columns={["Client", "Formule", "Montant", "Statut", "Date"]} rows={payments.map(p => [p.email, p.plan_code, money(p.amount), p.status, new Date(p.created_at).toLocaleString("fr-FR")])} />}
