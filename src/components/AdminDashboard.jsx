@@ -16,11 +16,13 @@ export default function AdminDashboard({ currentUser }) {
   const [tab, setTab] = useState(currentUser?.role === "support" ? "users" : "overview");
   const [overview, setOverview] = useState(null);
   const [users, setUsers] = useState([]);
+  const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0 });
   const [payments, setPayments] = useState([]);
   const [usage, setUsage] = useState([]);
   const [logs, setLogs] = useState([]);
   const [learning, setLearning] = useState(null);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
@@ -29,7 +31,11 @@ export default function AdminDashboard({ currentUser }) {
     setLoading(true); setError("");
     try {
       if (tab === "overview") setOverview(await adminAPI.overview());
-      if (tab === "users") setUsers((await adminAPI.users(search)).users || []);
+      if (tab === "users") {
+        const data = await adminAPI.users(search, page);
+        setUsers(data.users || []);
+        setPagination(data.pagination || { page, limit: 20, total: 0 });
+      }
       if (tab === "payments") setPayments((await adminAPI.payments()).payments || []);
       if (tab === "ai") setUsage((await adminAPI.aiUsage()).usage || []);
       if (tab === "audit") setLogs((await adminAPI.auditLogs()).logs || []);
@@ -37,7 +43,7 @@ export default function AdminDashboard({ currentUser }) {
     } catch (err) {
       setError(err.message || "Impossible de charger les données.");
     } finally { setLoading(false); }
-  }, [tab, search]);
+  }, [tab, search, page]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -79,7 +85,7 @@ export default function AdminDashboard({ currentUser }) {
             <Metric label="Coût IA estimé" value={"$" + number(overview.ai?.estimated_cost_usd)} note="Estimation, pas une facture fournisseur" />
           </div>}
           {tab === "users" && <div className="admin-panel">
-            <div className="admin-panel-head"><h2>Comptes utilisateurs</h2><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Rechercher nom ou e-mail…" /></div>
+            <div className="admin-panel-head"><h2>Comptes utilisateurs</h2><input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Rechercher nom ou e-mail…" /></div>
             <div className="admin-table-wrap"><table><thead><tr><th>Utilisateur</th><th>Rôle</th><th>Statut</th><th>XP</th><th>Premium</th><th>Actions</th></tr></thead>
               <tbody>{users.map(user => <tr key={user.id}><td><strong>{user.prenom} {user.nom}</strong><small>{user.email}</small></td>
                 <td>{currentUser?.role === "super_admin" && user.id !== currentUser.id && user.role !== "super_admin" ?
@@ -88,6 +94,13 @@ export default function AdminDashboard({ currentUser }) {
                 <td>{number(user.xp)}</td><td>{user.is_premium ? "Oui" : "Non"}</td>
                 <td>{currentUser?.role !== "support" && (currentUser?.role === "super_admin" || !["admin", "super_admin"].includes(user.role)) && user.id !== currentUser?.id && <button className="admin-action" disabled={busyId === user.id} onClick={() => changeStatus(user)}>{user.account_status === "active" ? "Suspendre" : "Réactiver"}</button>}</td>
               </tr>)}</tbody></table>{users.length === 0 && <p className="admin-empty">Aucun utilisateur trouvé.</p>}</div>
+            <div className="admin-pagination">
+              <span>{pagination.total ? `${(pagination.page - 1) * pagination.limit + 1}–${Math.min(pagination.page * pagination.limit, pagination.total)} sur ${number(pagination.total)} utilisateurs` : "Aucun utilisateur"}</span>
+              <div>
+                <button type="button" disabled={loading || page <= 1} onClick={() => setPage(value => Math.max(1, value - 1))}>Précédent</button>
+                <button type="button" disabled={loading || page * pagination.limit >= pagination.total} onClick={() => setPage(value => value + 1)}>Suivant</button>
+              </div>
+            </div>
           </div>}
           {tab === "payments" && <DataTable title="Derniers paiements" columns={["Client", "Formule", "Montant", "Statut", "Date"]} rows={payments.map(p => [p.email, p.plan_code, money(p.amount), p.status, new Date(p.created_at).toLocaleString("fr-FR")])} />}
           {tab === "ai" && <DataTable title="Dernières utilisations IA" columns={["Utilisateur", "Fonction", "Fournisseur / modèle", "Tokens", "Coût USD", "Statut"]} rows={usage.map(u => [u.email || "Compte supprimé", u.feature, u.provider + " / " + u.model, number(u.total_tokens), u.estimated_cost_usd == null ? "—" : "$" + u.estimated_cost_usd, u.status])} />}
