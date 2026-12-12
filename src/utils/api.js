@@ -122,6 +122,7 @@ async function streamFetch(endpoint, options, { onChunk, onDone, onError } = {})
     // Environnement sans support du streaming : on lit tout d'un coup
     const text = await response.text();
     onChunk?.(text, text);
+    notifyCreditsUpdated(endpoint);
     onDone?.(text);
     return;
   }
