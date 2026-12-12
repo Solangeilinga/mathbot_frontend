@@ -234,4 +234,5 @@ export const adminAPI = {
   payments: () => apiFetch("/admin/payments"),
   aiUsage: () => apiFetch("/admin/ai-usage"),
   auditLogs: () => apiFetch("/admin/audit-logs"),
+  learning: () => apiFetch("/admin/learning"),
 };
