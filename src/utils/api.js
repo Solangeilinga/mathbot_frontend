@@ -224,7 +224,7 @@ export const billingAPI = {
 // ─── Administration (routes protégées côté serveur) ──────────────────────────
 export const adminAPI = {
   overview: () => apiFetch("/admin/overview"),
-  users: (search = "") => apiFetch("/admin/users?search=" + encodeURIComponent(search)),
+  users: (search = "", page = 1, limit = 20) => apiFetch("/admin/users?search=" + encodeURIComponent(search) + "&page=" + page + "&limit=" + limit),
   updateStatus: (id, status) => apiFetch("/admin/users/" + encodeURIComponent(id) + "/status", {
     method: "PATCH", body: JSON.stringify({ status }),
   }),
