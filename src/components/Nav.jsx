@@ -5,10 +5,10 @@ const PAGES = [
   { id: "billing", label: "Abonnement", short: "Premium", icon: "★" },
 ];
 
-export default function Nav({ activePage, setActivePage }) {
+export default function Nav({ activePage, setActivePage, userRole }) {\n  const pages = userRole && ["super_admin", "admin", "support"].includes(userRole)\n    ? [...PAGES, { id: "admin", label: "Administration", short: "Admin", icon: "⚙" }]\n    : PAGES;
   return (
     <nav className="nav" aria-label="Navigation principale">
-      {PAGES.map(page => {
+      {pages.map(page => {
         const active = activePage === page.id;
         return (
           <button
