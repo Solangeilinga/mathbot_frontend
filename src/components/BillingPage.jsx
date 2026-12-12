@@ -43,20 +43,40 @@ export default function BillingPage() {
 
         if (sessionId) {
           if (mounted) setNotice("Vérification du paiement auprès de SebPay…");
-          const result = await billingAPI.confirm(sessionId);
-          if (mounted) {
+          let confirmed = false;
+
+          // Le retour navigateur peut précéder le webhook : recontrôle la session
+          // pendant une courte période au lieu de laisser l'écran bloqué en attente.
+          for (let attempt = 0; attempt < 10 && !confirmed; attempt += 1) {
+            const result = await billingAPI.confirm(sessionId);
             if (result.status === "approved" && result.isPremium) {
-              setNotice("Paiement confirmé. Ton abonnement Premium est actif !");
-            } else {
-              setNotice("Le paiement est encore en attente de confirmation. Actualise cette page dans un instant.");
+              confirmed = true;
+              if (mounted) setNotice("Paiement confirmé. Ton abonnement Premium est actif !");
+              break;
             }
-            window.history.replaceState({}, "", window.location.pathname);
+
+            const terminalFailure = ["failed", "cancelled", "canceled", "rejected"].includes(
+              String(result.status || "").toLowerCase()
+            );
+            if (terminalFailure || attempt === 9) break;
+
+            if (mounted) {
+              setNotice("Paiement reçu ou en cours de traitement. Vérification automatique…");
+            }
+            await new Promise(resolve => window.setTimeout(resolve, 3000));
           }
+
+          if (!confirmed && mounted) {
+            setNotice("Le paiement n'est pas encore confirmé. MathBot continue de vérifier ton abonnement ; tu peux aussi actualiser cette page.");
+          }
+          if (mounted) window.history.replaceState({}, "", window.location.pathname);
         }
 
         const data = await refreshAccount();
         if (mounted && data.isPremium && !sessionId) {
           setNotice("Ton abonnement Premium est actif.");
+        } else if (mounted && data.isPremium && sessionId) {
+          setNotice("Paiement confirmé. Ton abonnement Premium est actif !");
         }
       } catch (err) {
         if (mounted) setError(err.message || "Impossible de vérifier ton abonnement.");
