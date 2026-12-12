@@ -219,3 +219,19 @@ export const billingAPI = {
       body: JSON.stringify({ checkout_session_id }),
     }),
 };
+
+
+// ─── Administration (routes protégées côté serveur) ──────────────────────────
+export const adminAPI = {
+  overview: () => apiFetch("/admin/overview"),
+  users: (search = "") => apiFetch("/admin/users?search=" + encodeURIComponent(search)),
+  updateStatus: (id, status) => apiFetch("/admin/users/" + encodeURIComponent(id) + "/status", {
+    method: "PATCH", body: JSON.stringify({ status }),
+  }),
+  updateRole: (id, role) => apiFetch("/admin/users/" + encodeURIComponent(id) + "/role", {
+    method: "PATCH", body: JSON.stringify({ role }),
+  }),
+  payments: () => apiFetch("/admin/payments"),
+  aiUsage: () => apiFetch("/admin/ai-usage"),
+  auditLogs: () => apiFetch("/admin/audit-logs"),
+};
