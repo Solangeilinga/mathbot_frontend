@@ -137,7 +137,11 @@ export default function ChatArea({ chapter, onXPUpdate, showToast, user, onTalki
       onError: (err) => {
         setIsLoading(false);
         let msg = "⚠️ MathBot ne peut pas répondre pour le moment";
-        if (err.message.includes("429") || err.message.includes("Limite")) {
+        if (err.status === 402 || err.code === "AI_CREDITS_EXHAUSTED") {
+          msg = "💳 Ton budget IA mensuel est épuisé. Tu peux consulter ton solde dans Abonnement et reprendre à son renouvellement.";
+        } else if (err.status === 403 && err.code === "PREMIUM_REQUIRED") {
+          msg = "⭐ Cette fonctionnalité nécessite un abonnement Premium. Consulte la rubrique Abonnement.";
+        } else if (err.status === 429 || err.message.includes("Limite")) {
           msg = "⏱️ Limite atteinte — réessaie dans quelques secondes";
         }
         if (started) {
