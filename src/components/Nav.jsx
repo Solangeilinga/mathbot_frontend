@@ -5,7 +5,10 @@ const PAGES = [
   { id: "billing", label: "Abonnement", short: "Premium", icon: "★" },
 ];
 
-export default function Nav({ activePage, setActivePage, userRole }) {\n  const pages = userRole && ["super_admin", "admin", "support"].includes(userRole)\n    ? [...PAGES, { id: "admin", label: "Administration", short: "Admin", icon: "⚙" }]\n    : PAGES;
+export default function Nav({ activePage, setActivePage, userRole }) {
+  const pages = userRole && ["super_admin", "admin", "support"].includes(userRole)
+    ? [...PAGES, { id: "admin", label: "Administration", short: "Admin", icon: "⚙" }]
+    : PAGES;
   return (
     <nav className="nav" aria-label="Navigation principale">
       {pages.map(page => {
