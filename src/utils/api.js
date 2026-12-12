@@ -94,13 +94,18 @@ async function streamFetch(endpoint, options, { onChunk, onDone, onError } = {})
   // Réponse d'erreur classique (JSON) — auth, validation, rate limit...
   if (!response.ok || contentType.includes("application/json")) {
     let message = `Erreur ${response.status}`;
+    let errorData = {};
     try {
-      const data = await response.json();
-      message = data.error || message;
+      errorData = await response.json();
+      message = errorData.error || message;
     } catch {
       /* ignore parse error, garde le message générique */
     }
-    onError?.(new Error(message));
+    const error = new Error(message);
+    error.status = response.status;
+    error.code = errorData.code;
+    error.credits = errorData.credits;
+    onError?.(error);
     return;
   }
 
