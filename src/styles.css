@@ -1865,3 +1865,9 @@ button, .chapter-card, .sidebar-item, .annale-item { transition-duration:.2s; }
   .admin-panel-head { align-items:stretch; flex-direction:column; }
   .admin-panel-head input { width:auto; }
 }
+
+.admin-pagination { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-top:14px; color:#777; font-size:12px; }
+.admin-pagination div { display:flex; gap:8px; }
+.admin-pagination button { border:1px solid #e6d8dc; background:#fff; color:#762137; border-radius:8px; padding:7px 11px; font-weight:650; cursor:pointer; }
+.admin-pagination button:disabled { opacity:.45; cursor:not-allowed; }
+@media(max-width:480px) { .admin-pagination { align-items:flex-start; flex-direction:column; } }
