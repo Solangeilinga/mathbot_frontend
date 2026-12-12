@@ -2,6 +2,12 @@
 
 const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
+function notifyCreditsUpdated(endpoint) {
+  if (/^\/(chat\/|exercise\/|tts(?:\/|$)|memory\/)/.test(endpoint) && typeof window !== "undefined") {
+    window.dispatchEvent(new Event("mathbot:credits-updated"));
+  }
+}
+
 async function apiFetch(endpoint, options = {}) {
   const token = localStorage.getItem("bepc_token");
 
@@ -29,8 +35,11 @@ async function apiFetch(endpoint, options = {}) {
   if (!response.ok) {
     const err = new Error(data.error || `Erreur ${response.status}`);
     err.status = response.status;
+    err.code = data.code;
+    err.credits = data.credits;
     throw err;
   }
+  notifyCreditsUpdated(endpoint);
   return data;
 }
 
@@ -94,13 +103,18 @@ async function streamFetch(endpoint, options, { onChunk, onDone, onError } = {})
   // Réponse d'erreur classique (JSON) — auth, validation, rate limit...
   if (!response.ok || contentType.includes("application/json")) {
     let message = `Erreur ${response.status}`;
+    let errorData = {};
     try {
-      const data = await response.json();
-      message = data.error || message;
+      errorData = await response.json();
+      message = errorData.error || message;
     } catch {
       /* ignore parse error, garde le message générique */
     }
-    onError?.(new Error(message));
+    const error = new Error(message);
+    error.status = response.status;
+    error.code = errorData.code;
+    error.credits = errorData.credits;
+    onError?.(error);
     return;
   }
 
@@ -108,6 +122,7 @@ async function streamFetch(endpoint, options, { onChunk, onDone, onError } = {})
     // Environnement sans support du streaming : on lit tout d'un coup
     const text = await response.text();
     onChunk?.(text, text);
+    notifyCreditsUpdated(endpoint);
     onDone?.(text);
     return;
   }
@@ -127,6 +142,7 @@ async function streamFetch(endpoint, options, { onChunk, onDone, onError } = {})
     }
   }
 
+  notifyCreditsUpdated(endpoint);
   onDone?.(full);
 }
 
@@ -179,6 +195,13 @@ export const exerciseAPI = {
     apiFetch("/exercise/analyze", {
       method: "POST",
       body: JSON.stringify({ imageBase64, imageType, exerciseText, chapitre }),
+    }),
+  createQuiz: (chapitre, exerciseText) =>
+    apiFetch("/exercise/quiz", { method: "POST", body: JSON.stringify({ chapitre, exerciseText }) }),
+  answerQuiz: (quizId, option) =>
+    apiFetch(`/exercise/quiz/${encodeURIComponent(quizId)}/answer`, {
+      method: "POST",
+      body: JSON.stringify({ option }),
     }),
 };
 

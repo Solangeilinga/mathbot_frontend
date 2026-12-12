@@ -43,20 +43,48 @@ export default function BillingPage() {
 
         if (sessionId) {
           if (mounted) setNotice("Vérification du paiement auprès de SebPay…");
-          const result = await billingAPI.confirm(sessionId);
-          if (mounted) {
+          let confirmed = false;
+          let paymentRejected = false;
+
+          // Le retour navigateur peut précéder le webhook : recontrôle la session
+          // pendant une courte période au lieu de laisser l'écran bloqué en attente.
+          for (let attempt = 0; attempt < 10 && !confirmed; attempt += 1) {
+            const result = await billingAPI.confirm(sessionId);
             if (result.status === "approved" && result.isPremium) {
-              setNotice("Paiement confirmé. Ton abonnement Premium est actif !");
-            } else {
-              setNotice("Le paiement est encore en attente de confirmation. Actualise cette page dans un instant.");
+              confirmed = true;
+              if (mounted) setNotice("Paiement confirmé. Ton abonnement Premium est actif !");
+              break;
             }
-            window.history.replaceState({}, "", window.location.pathname);
+
+            const terminalFailure = ["failed", "cancelled", "canceled", "rejected", "expired"].includes(
+              String(result.status || "").toLowerCase()
+            );
+            if (terminalFailure) {
+              paymentRejected = true;
+              if (mounted) {
+                setNotice("La tentative de paiement n'a pas été approuvée. Aucun abonnement n'a été activé. Tu peux relancer le paiement depuis Abonnement.");
+              }
+              break;
+            }
+            if (attempt === 9) break;
+
+            if (mounted) {
+              setNotice("Paiement reçu ou en cours de traitement. Vérification automatique…");
+            }
+            await new Promise(resolve => window.setTimeout(resolve, 3000));
           }
+
+          if (!confirmed && mounted && !paymentRejected) {
+            setNotice("Le paiement n'est pas encore confirmé. Ton abonnement sera activé dès validation par le serveur ; actualise cette page dans un instant.");
+          }
+          if (mounted) window.history.replaceState({}, "", window.location.pathname);
         }
 
         const data = await refreshAccount();
         if (mounted && data.isPremium && !sessionId) {
           setNotice("Ton abonnement Premium est actif.");
+        } else if (mounted && data.isPremium && sessionId) {
+          setNotice("Paiement confirmé. Ton abonnement Premium est actif !");
         }
       } catch (err) {
         if (mounted) setError(err.message || "Impossible de vérifier ton abonnement.");

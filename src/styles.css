@@ -1807,3 +1807,19 @@ button, .chapter-card, .sidebar-item, .annale-item { transition-duration:.2s; }
 .billing-credits-track { height:7px; margin:13px 0 8px; overflow:hidden; border-radius:99px; background:rgba(255,255,255,.08); }
 .billing-credits-track span { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,var(--gold),var(--gold-light)); transition:width .25s ease; }
 .billing-credits>p { color:var(--text-muted); font-size:10px; }
+
+
+/* Solde de crédits IA visible dans l'en-tête */
+.credits-badge {
+  padding: 4px 9px;
+  border: 1px solid rgba(34,197,94,.24);
+  border-radius: 20px;
+  background: rgba(34,197,94,.08);
+  color: #86efac;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .credits-badge { padding: 4px 6px; font-size: 9px; }
+}

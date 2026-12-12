@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback } from "react";
-import { exerciseAPI, progressionAPI } from "../utils/api";
+import { exerciseAPI } from "../utils/api";
 import { speakText } from "../utils/tts";
 import { cleanMath } from "../utils/math";
 
@@ -66,6 +66,9 @@ export default function ExerciseAnalyzer({ chapter, user, showToast, onXPUpdate 
   const [loading, setLoading]     = useState(false);
   const [result, setResult]       = useState(null); // { sections, exercises, raw }
   const [exercises, setExercises] = useState([]);
+  const [quiz, setQuiz] = useState(null);
+  const [quizLoading, setQuizLoading] = useState(false);
+  const [quizAnswer, setQuizAnswer] = useState(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [fallbackSuggested, setFallbackSuggested] = useState(false);
   const fileInputRef = useRef(null);
@@ -141,22 +144,34 @@ export default function ExerciseAnalyzer({ chapter, user, showToast, onXPUpdate 
     }
   };
 
-  // ── Répondre à un exercice QCM ────────────────────────────────────────────
-  const selectOption = async (exIdx, letter) => {
-    const ex = exercises[exIdx];
-    if (ex.answered) return;
-    const isCorrect = ex.options.find(o => o.letter === letter)?.correct || false;
-
-    setExercises(prev => prev.map((e, i) =>
-      i === exIdx ? { ...e, answered: true, selectedLetter: letter } : e
-    ));
-
+  // ── QCM généré et corrigé côté serveur ─────────────────────────────────
+  const handleCreateQuiz = async () => {
+    if (mode !== "text" || !inputText.trim()) {
+      showToast("Pour obtenir un QCM avec XP vérifiés, saisis d'abord l'exercice en texte.");
+      return;
+    }
+    setQuizLoading(true);
+    setQuiz(null);
+    setQuizAnswer(null);
     try {
-      const r = await progressionAPI.logExercice(chapter, isCorrect);
-      if (onXPUpdate) onXPUpdate(r.xp, r.niveau);
-      showToast(r.message);
-    } catch {
-      showToast("Les XP seront attribués lorsque la correction des exercices sera validée par le serveur.");
+      const created = await exerciseAPI.createQuiz(chapter, inputText.trim());
+      setQuiz(created);
+    } catch (err) {
+      showToast(err?.message || "Impossible de générer le QCM.");
+    } finally {
+      setQuizLoading(false);
+    }
+  };
+
+  const handleQuizAnswer = async (letter) => {
+    if (!quiz || quizAnswer) return;
+    try {
+      const result = await exerciseAPI.answerQuiz(quiz.quizId, letter);
+      setQuizAnswer({ ...result, selected: letter });
+      if (onXPUpdate) onXPUpdate(result.totalXP, result.niveau);
+      showToast(result.correct ? `Bonne réponse ! +${result.xp} XP` : `Pas tout à fait. +${result.xp} XP`);
+    } catch (err) {
+      showToast(err?.message || "Impossible d'enregistrer ta réponse.");
     }
   };
 
@@ -184,6 +199,7 @@ export default function ExerciseAnalyzer({ chapter, user, showToast, onXPUpdate 
 
   const handleReset = () => {
     setResult(null); setExercises([]); setInputText("");
+    setQuiz(null); setQuizAnswer(null);
     setImageFile(null); setImagePreview(null); setFallbackSuggested(false);
   };
 
@@ -330,25 +346,58 @@ export default function ExerciseAnalyzer({ chapter, user, showToast, onXPUpdate 
             </div>
           )}
 
-          {/* Exercices d'entraînement */}
-          {exercises.length > 0 && (
-            <div className="ea-section entrainement">
-              <div className="ea-section-label">🎯 Entraîne-toi !</div>
-              <div className="ea-exercises">
-                {exercises.map((ex, idx) => (
-                  <ExerciseCard
-                    key={ex.id}
-                    exercise={ex}
-                    index={idx}
-                    onSelect={(letter) => selectOption(idx, letter)}
-                  />
-                ))}
+          {/* QCM validé côté serveur */}
+          <div className="ea-section entrainement">
+            <div className="ea-section-label">🎯 Entraîne-toi avec un QCM corrigé</div>
+            <p className="ea-section-content">
+              MathBot crée une question à partir de ton énoncé. La réponse et les XP sont vérifiés et enregistrés par le serveur.
+            </p>
+            {mode === "text" && (
+              <button className="ea-analyze-btn" onClick={handleCreateQuiz} disabled={quizLoading}>
+                {quizLoading ? "Génération du QCM…" : "Générer un QCM et gagner des XP"}
+              </button>
+            )}
+            {mode === "image" && (
+              <p className="ea-section-content">Pour obtenir un QCM avec XP vérifiés, recopie l'énoncé en mode texte.</p>
+            )}
+            {quiz && (
+              <div className="ea-ex-card">
+                <div className="ea-ex-num">Question d'entraînement</div>
+                <p className="ea-ex-enonce">{quiz.question}</p>
+                <div className="ea-ex-options">
+                  {quiz.options.map(option => {
+                    const selected = quizAnswer?.selected === option.letter;
+                    const correct = quizAnswer?.correct && selected;
+                    const wrong = quizAnswer && selected && !quizAnswer.correct;
+                    return (
+                      <button
+                        key={option.letter}
+                        type="button"
+                        className={`ea-ex-opt ${correct ? "correct" : ""} ${wrong ? "wrong" : ""}`}
+                        onClick={() => handleQuizAnswer(option.letter)}
+                        disabled={Boolean(quizAnswer)}
+                      >
+                        <span className="ea-ex-badge">{option.letter}</span>
+                        <span className="ea-ex-opt-text">{option.text}</span>
+                        {correct && <span className="ea-ex-check">✓</span>}
+                        {wrong && <span className="ea-ex-cross">✗</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+                {quizAnswer && (
+                  <div className={`ea-ex-feedback ${quizAnswer.correct ? "ok" : "ko"}`}>
+                    {quizAnswer.correct ? "Bonne réponse !" : "Ce n'est pas la bonne réponse."}
+                    <p>{quizAnswer.explanation}</p>
+                    <strong>+{quizAnswer.xp} XP · Total : {quizAnswer.totalXP} XP</strong>
+                  </div>
+                )}
               </div>
-            </div>
-          )}
+            )}
+          </div>
 
           {/* Fallback si parsing a échoué */}
-          {exercises.length === 0 && result.sections.entrainement && (
+          {false && exercises.length === 0 && result.sections.entrainement && (
             <div className="ea-section entrainement">
               <div className="ea-section-label">🎯 Entraîne-toi !</div>
               <div className="ea-section-content">{result.sections.entrainement}</div>

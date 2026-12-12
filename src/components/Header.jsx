@@ -1,6 +1,6 @@
 import InstallPwaButton from "./InstallPwaButton";
 
-export default function Header({ xp, user, onLogout }) {
+export default function Header({ xp, user, credits, onLogout }) {
   const prenom   = user?.prenom && user.prenom !== "undefined" ? user.prenom : "";
   const nom      = user?.nom    && user.nom    !== "undefined" ? user.nom    : "";
   const initials = ((prenom[0] || "") + (nom[0] || "")).toUpperCase() || "?";
@@ -17,6 +17,11 @@ export default function Header({ xp, user, onLogout }) {
       <div className="header-right">
         <InstallPwaButton />
 
+        {credits && (
+          <div className="credits-badge" title="Solde de crédits IA restant">
+            ✦ {Number(credits.remaining || 0).toLocaleString("fr-FR")} crédits
+          </div>
+        )}
         <div className="xp-badge">⬡ <span>{xp ?? 0}</span> XP</div>
 
         {/* Avatar seul — pas de texte "user" */}
