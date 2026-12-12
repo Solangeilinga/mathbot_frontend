@@ -11,6 +11,7 @@ import Toast from "./components/Toast";
 import { useToast } from "./hooks/useToast";
 import { useProgression } from "./hooks/useProgression";
 import { useAuth } from "./hooks/useAuth";
+import { billingAPI } from "./utils/api";
 
 export default function App() {
   const [activePage, setActivePage] = useState(() =>
@@ -22,6 +23,28 @@ export default function App() {
   const { toast, showToast } = useToast();
   const { user, authError, authLoading, login, register, logout, updateXP } = useAuth();
   const { progression, chapitres, stats, loading: progLoading, refetch } = useProgression(user?.id);
+  const [credits, setCredits] = useState(null);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setCredits(null);
+      return undefined;
+    }
+
+    let active = true;
+    const refreshCredits = () => {
+      billingAPI.me()
+        .then(data => { if (active) setCredits(data.credits || null); })
+        .catch(() => { /* le solde reste masqué si l'API est indisponible */ });
+    };
+
+    refreshCredits();
+    window.addEventListener("mathbot:credits-updated", refreshCredits);
+    return () => {
+      active = false;
+      window.removeEventListener("mathbot:credits-updated", refreshCredits);
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     if (progression?.xp !== undefined) updateXP(progression.xp, progression.niveau);
@@ -59,7 +82,7 @@ export default function App() {
 
   return (
     <div className="app-root">
-      <Header xp={user.xp} user={user} onLogout={logout} />
+      <Header xp={user.xp} user={user} credits={credits} onLogout={logout} />
       <Nav activePage={activePage} setActivePage={setActivePage} />
       <main className="main-content">
         {activePage === "dashboard" && (
