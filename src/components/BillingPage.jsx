@@ -44,6 +44,7 @@ export default function BillingPage() {
         if (sessionId) {
           if (mounted) setNotice("Vérification du paiement auprès de SebPay…");
           let confirmed = false;
+          let paymentRejected = false;
 
           // Le retour navigateur peut précéder le webhook : recontrôle la session
           // pendant une courte période au lieu de laisser l'écran bloqué en attente.
@@ -55,10 +56,17 @@ export default function BillingPage() {
               break;
             }
 
-            const terminalFailure = ["failed", "cancelled", "canceled", "rejected"].includes(
+            const terminalFailure = ["failed", "cancelled", "canceled", "rejected", "expired"].includes(
               String(result.status || "").toLowerCase()
             );
-            if (terminalFailure || attempt === 9) break;
+            if (terminalFailure) {
+              paymentRejected = true;
+              if (mounted) {
+                setNotice("La tentative de paiement n'a pas été approuvée. Aucun abonnement n'a été activé. Tu peux relancer le paiement depuis Abonnement.");
+              }
+              break;
+            }
+            if (attempt === 9) break;
 
             if (mounted) {
               setNotice("Paiement reçu ou en cours de traitement. Vérification automatique…");
@@ -66,7 +74,7 @@ export default function BillingPage() {
             await new Promise(resolve => window.setTimeout(resolve, 3000));
           }
 
-          if (!confirmed && mounted) {
+          if (!confirmed && mounted && !paymentRejected) {
             setNotice("Le paiement n'est pas encore confirmé. Ton abonnement sera activé dès validation par le serveur ; actualise cette page dans un instant.");
           }
           if (mounted) window.history.replaceState({}, "", window.location.pathname);
