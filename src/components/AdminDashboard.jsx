@@ -1,0 +1,103 @@
+import { useCallback, useEffect, useState } from "react";
+import { adminAPI } from "../utils/api";
+
+const TABS = [
+  ["overview", "Vue d'ensemble"],
+  ["users", "Utilisateurs"],
+  ["payments", "Paiements"],
+  ["ai", "Consommation IA"],
+  ["audit", "Journal d'activité"],
+];
+const number = value => Number(value || 0).toLocaleString("fr-FR");
+const money = value => number(value) + " FCFA";
+
+export default function AdminDashboard({ currentUser }) {
+  const [tab, setTab] = useState("overview");
+  const [overview, setOverview] = useState(null);
+  const [users, setUsers] = useState([]);
+  const [payments, setPayments] = useState([]);
+  const [usage, setUsage] = useState([]);
+  const [logs, setLogs] = useState([]);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true); setError("");
+    try {
+      if (tab === "overview") setOverview(await adminAPI.overview());
+      if (tab === "users") setUsers((await adminAPI.users(search)).users || []);
+      if (tab === "payments") setPayments((await adminAPI.payments()).payments || []);
+      if (tab === "ai") setUsage((await adminAPI.aiUsage()).usage || []);
+      if (tab === "audit") setLogs((await adminAPI.auditLogs()).logs || []);
+    } catch (err) {
+      setError(err.message || "Impossible de charger les données.");
+    } finally { setLoading(false); }
+  }, [tab, search]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const changeStatus = async (user) => {
+    const status = user.account_status === "active" ? "suspended" : "active";
+    if (!window.confirm((status === "suspended" ? "Suspendre" : "Réactiver") + " le compte de " + user.email + " ?")) return;
+    setBusyId(user.id);
+    try { await adminAPI.updateStatus(user.id, status); await load(); }
+    catch (err) { setError(err.message); }
+    finally { setBusyId(""); }
+  };
+
+  const changeRole = async (user, role) => {
+    setBusyId(user.id);
+    try { await adminAPI.updateRole(user.id, role); await load(); }
+    catch (err) { setError(err.message); }
+    finally { setBusyId(""); }
+  };
+
+  return (
+    <section className="admin-page">
+      <div className="admin-heading">
+        <div><p className="admin-eyebrow">ESPACE DE GESTION</p><h1>Administration MathBot</h1>
+          <p>Connecté en tant que {currentUser?.email} · {currentUser?.role}</p></div>
+        <button className="admin-refresh" onClick={load} disabled={loading}>↻ Actualiser</button>
+      </div>
+      <div className="admin-tabs" role="tablist">
+        {TABS.map(([id, label]) => <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)}>{label}</button>)}
+      </div>
+      {error && <div className="admin-error" role="alert">{error}</div>}
+      {loading ? <div className="admin-loading">Chargement des données…</div> : (
+        <>
+          {tab === "overview" && overview && <div className="admin-metrics">
+            <Metric label="Utilisateurs" value={number(overview.users?.total_users)} note={number(overview.users?.new_this_month) + " nouveaux ce mois"} />
+            <Metric label="Comptes actifs" value={number(overview.users?.active_users)} note={number(overview.users?.suspended_users) + " suspendus"} />
+            <Metric label="Abonnés Premium" value={number(overview.premium_users)} note="Abonnements actifs" />
+            <Metric label="Revenus encaissés" value={money(overview.payments?.revenue_xof)} note={number(overview.payments?.pending_orders) + " paiements en attente"} />
+            <Metric label="Requêtes IA ce mois" value={number(overview.ai?.requests)} note={number(overview.ai?.total_tokens) + " tokens"} />
+            <Metric label="Coût IA estimé" value={"$" + number(overview.ai?.estimated_cost_usd)} note="Estimation, pas une facture fournisseur" />
+          </div>}
+          {tab === "users" && <div className="admin-panel">
+            <div className="admin-panel-head"><h2>Comptes utilisateurs</h2><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Rechercher nom ou e-mail…" /></div>
+            <div className="admin-table-wrap"><table><thead><tr><th>Utilisateur</th><th>Rôle</th><th>Statut</th><th>XP</th><th>Premium</th><th>Actions</th></tr></thead>
+              <tbody>{users.map(user => <tr key={user.id}><td><strong>{user.prenom} {user.nom}</strong><small>{user.email}</small></td>
+                <td>{currentUser?.role === "super_admin" && user.id !== currentUser.id && user.role !== "super_admin" ?
+                  <select value={user.role} disabled={busyId === user.id} onChange={e => changeRole(user, e.target.value)}><option value="student">Élève</option><option value="support">Support</option><option value="admin">Admin</option></select> : user.role}</td>
+                <td><span className={"admin-status " + user.account_status}>{user.account_status === "active" ? "Actif" : "Suspendu"}</span></td>
+                <td>{number(user.xp)}</td><td>{user.is_premium ? "Oui" : "Non"}</td>
+                <td>{user.role !== "super_admin" && user.id !== currentUser?.id && <button className="admin-action" disabled={busyId === user.id} onClick={() => changeStatus(user)}>{user.account_status === "active" ? "Suspendre" : "Réactiver"}</button>}</td>
+              </tr>)}</tbody></table>{users.length === 0 && <p className="admin-empty">Aucun utilisateur trouvé.</p>}</div>
+          </div>}
+          {tab === "payments" && <DataTable title="Derniers paiements" columns={["Client", "Formule", "Montant", "Statut", "Date"]} rows={payments.map(p => [p.email, p.plan_code, money(p.amount), p.status, new Date(p.created_at).toLocaleString("fr-FR")])} />}
+          {tab === "ai" && <DataTable title="Dernières utilisations IA" columns={["Utilisateur", "Fonction", "Fournisseur / modèle", "Tokens", "Coût USD", "Statut"]} rows={usage.map(u => [u.email || "Compte supprimé", u.feature, u.provider + " / " + u.model, number(u.total_tokens), u.estimated_cost_usd == null ? "—" : "$" + u.estimated_cost_usd, u.status])} />}
+          {tab === "audit" && <DataTable title="Journal des actions administratives" columns={["Date", "Administrateur", "Action", "Utilisateur ciblé", "Détails"]} rows={logs.map(log => [new Date(log.created_at).toLocaleString("fr-FR"), log.actor_email || "Compte supprimé", log.action, log.target_user_id || "—", JSON.stringify(log.details)])} />}
+        </>
+      )}
+    </section>
+  );
+}
+
+function Metric({ label, value, note }) {
+  return <article className="admin-metric"><span>{label}</span><strong>{value}</strong><small>{note}</small></article>;
+}
+function DataTable({ title, columns, rows }) {
+  return <div className="admin-panel"><h2>{title}</h2><div className="admin-table-wrap"><table><thead><tr>{columns.map(c => <th key={c}>{c}</th>)}</tr></thead><tbody>{rows.map((row, i) => <tr key={i}>{row.map((cell, j) => <td key={j}>{cell}</td>)}</tr>)}</tbody></table>{rows.length === 0 && <p className="admin-empty">Aucune donnée disponible.</p>}</div></div>;
+}
