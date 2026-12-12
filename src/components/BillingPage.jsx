@@ -67,7 +67,7 @@ export default function BillingPage() {
           }
 
           if (!confirmed && mounted) {
-            setNotice("Le paiement n'est pas encore confirmé. MathBot continue de vérifier ton abonnement ; tu peux aussi actualiser cette page.");
+            setNotice("Le paiement n'est pas encore confirmé. Ton abonnement sera activé dès validation par le serveur ; actualise cette page dans un instant.");
           }
           if (mounted) window.history.replaceState({}, "", window.location.pathname);
         }
