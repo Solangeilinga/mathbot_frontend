@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { adminAPI } from "../utils/api";
 
 const TABS = [
@@ -26,23 +26,45 @@ export default function AdminDashboard({ currentUser }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState("");
+  const requestIdRef = useRef(0);
 
   const load = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
+    const isCurrentRequest = () => requestIdRef.current === requestId;
     setLoading(true); setError("");
     try {
-      if (tab === "overview") setOverview(await adminAPI.overview());
+      if (tab === "overview") {
+        const data = await adminAPI.overview();
+        if (isCurrentRequest()) setOverview(data);
+      }
       if (tab === "users") {
         const data = await adminAPI.users(search, page);
-        setUsers(data.users || []);
-        setPagination(data.pagination || { page, limit: 20, total: 0 });
+        if (isCurrentRequest()) {
+          setUsers(data.users || []);
+          setPagination(data.pagination || { page, limit: 20, total: 0 });
+        }
       }
-      if (tab === "payments") setPayments((await adminAPI.payments()).payments || []);
-      if (tab === "ai") setUsage((await adminAPI.aiUsage()).usage || []);
-      if (tab === "audit") setLogs((await adminAPI.auditLogs()).logs || []);
-      if (tab === "learning") setLearning(await adminAPI.learning());
+      if (tab === "payments") {
+        const data = await adminAPI.payments();
+        if (isCurrentRequest()) setPayments(data.payments || []);
+      }
+      if (tab === "ai") {
+        const data = await adminAPI.aiUsage();
+        if (isCurrentRequest()) setUsage(data.usage || []);
+      }
+      if (tab === "audit") {
+        const data = await adminAPI.auditLogs();
+        if (isCurrentRequest()) setLogs(data.logs || []);
+      }
+      if (tab === "learning") {
+        const data = await adminAPI.learning();
+        if (isCurrentRequest()) setLearning(data);
+      }
     } catch (err) {
-      setError(err.message || "Impossible de charger les données.");
-    } finally { setLoading(false); }
+      if (isCurrentRequest()) setError(err.message || "Impossible de charger les données.");
+    } finally {
+      if (isCurrentRequest()) setLoading(false);
+    }
   }, [tab, search, page]);
 
   useEffect(() => { load(); }, [load]);
