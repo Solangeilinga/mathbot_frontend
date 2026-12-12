@@ -5,7 +5,8 @@ import Dashboard from "./components/Dashboard";
 import SessionPage from "./components/SessionPage";
 import AnnalesPage from "./components/AnnalesPage";
 import ExamSimulationPage from "./components/ExamSimulationPage";
-import BillingPage from "./components/BillingPage";\nimport AdminDashboard from "./components/AdminDashboard";
+import BillingPage from "./components/BillingPage";
+import AdminDashboard from "./components/AdminDashboard";
 import LoginPage from "./components/LoginPage";
 import Toast from "./components/Toast";
 import { useToast } from "./hooks/useToast";
@@ -122,7 +123,8 @@ export default function App() {
             user={user}
           />
         )}
-        {activePage === "billing" && <BillingPage />}\n        {activePage === "admin" && ["super_admin", "admin", "support"].includes(user.role) && <AdminDashboard currentUser={user} />}
+        {activePage === "billing" && <BillingPage />}
+        {activePage === "admin" && ["super_admin", "admin", "support"].includes(user.role) && <AdminDashboard currentUser={user} />}
       </main>
       <Toast message={toast} />
     </div>
