@@ -123,7 +123,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
       setResults({ detail, answered, total: questions.length, timeExpired });
       setPhase("results");
 
-      if (subject && attemptId) {
+      if (subject && attemptId && answered > 0) {
         setAiCorrecting(true);
         const submittedAnswers = detail.map(d => {
           if (d.skipped) return `Question ${d.q.numStr} : Non répondue.`;
@@ -140,14 +140,20 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
         } finally {
           setAiCorrecting(false);
         }
+      } else {
+        setAiNote({ notice: "Aucune réponse n'a été soumise. Aucun résultat ni XP n'a été attribué." });
       }
 
     } else if (subject && attemptId) {
       setPhase("results");
       setResults({ freeText: true, answered: freeText.trim() ? 1 : 0, total: 1, timeExpired });
+      if (!freeText.trim()) {
+        setAiNote({ notice: "Aucune réponse n'a été soumise. Aucun résultat ni XP n'a été attribué." });
+        return;
+      }
       setAiCorrecting(true);
       try {
-        const r = await examAPI.submitAttempt(attemptId, freeText.trim() || "Aucune réponse fournie.");
+        const r = await examAPI.submitAttempt(attemptId, freeText.trim());
         setAiNote(r);
         if (r.verified && onXPUpdate) onXPUpdate(r.totalXP, r.niveau);
       } catch (err) {
@@ -379,6 +385,7 @@ function ResultsPage({ results, aiNote, aiCorrecting, onRetry, onExit }) {
       <div className="results-inner">
 
         {aiNote?.error && <div className="results-error">La correction n’a pas abouti : {aiNote.error}</div>}
+        {aiNote?.notice && <div className="results-error">{aiNote.notice}</div>}
         {aiNote?.verified && <div className="results-verification">Résultat vérifié par le serveur · +{aiNote.xpGagne} XP</div>}
 
         {/* Score */}
