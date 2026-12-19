@@ -93,19 +93,24 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
     })();
   }, [chapter, session]);
 
-  // Timer
+  // Timer : utilise toujours la dernière version de doSubmit (answers à jour).
+  const doSubmitRef = useRef(null);
   useEffect(() => {
     if (!subject || phase !== "exam") return;
     timerRef.current = setInterval(() => {
       setTimeLeft(p => {
-        if (p <= 1) { clearInterval(timerRef.current); doSubmit(); return 0; }
+        if (p <= 1) {
+          clearInterval(timerRef.current);
+          doSubmitRef.current?.(true);
+          return 0;
+        }
         return p - 1;
       });
     }, 1000);
     return () => clearInterval(timerRef.current);
-  }, [subject, phase]); // eslint-disable-line
+  }, [subject, phase]);
 
-  const doSubmit = useCallback(async () => {
+  const doSubmit = useCallback(async (timeExpired = false) => {
     if (submitted.current) return;
     submitted.current = true;
     clearInterval(timerRef.current);
@@ -117,7 +122,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
         skipped:    !answers[q.id],
       }));
       const answered = detail.filter(d => !d.skipped).length;
-      setResults({ detail, answered, total: questions.length });
+      setResults({ detail, answered, total: questions.length, timeExpired });
       setPhase("results");
 
       if (subject && answered > 0) {
@@ -145,11 +150,17 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
         await examAPI.logResults(chapter, r.note, 20, timeLeft);
       } catch { showToast("❌ Erreur correction IA"); }
       finally { setAiCorrecting(false); }
+    } else if (timeExpired) {
+      // Le temps est écoulé : afficher un résultat même si aucune réponse n'a été saisie.
+      setResults({ freeText: true, answered: 0, total: 1, timeExpired: true });
+      setPhase("results");
     } else {
       showToast("⚠️ Réponds à au moins une question");
       submitted.current = false;
     }
   }, [questions, answers, freeText, subject, chapter, timeLeft, showToast]);
+
+  doSubmitRef.current = doSubmit;
 
   const selectAnswer = useCallback((qId, letter) => {
     setAnswers(p => ({ ...p, [qId]: letter }));
