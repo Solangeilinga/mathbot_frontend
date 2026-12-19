@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback } from "react";
-import { exerciseAPI, progressionAPI } from "../utils/api";
+import { exerciseAPI } from "../utils/api";
 import { speakText } from "../utils/tts";
 import { cleanMath } from "../utils/math";
 
@@ -66,6 +66,9 @@ export default function ExerciseAnalyzer({ chapter, user, showToast, onXPUpdate 
   const [loading, setLoading]     = useState(false);
   const [result, setResult]       = useState(null); // { sections, exercises, raw }
   const [exercises, setExercises] = useState([]);
+  const [serverQuiz, setServerQuiz] = useState(null);
+  const [quizLoading, setQuizLoading] = useState(false);
+  const [quizError, setQuizError] = useState("");
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [fallbackSuggested, setFallbackSuggested] = useState(false);
   const fileInputRef = useRef(null);
@@ -105,6 +108,8 @@ export default function ExerciseAnalyzer({ chapter, user, showToast, onXPUpdate 
     setLoading(true);
     setResult(null);
     setExercises([]);
+    setServerQuiz(null);
+    setQuizError("");
 
     try {
       let payload = { chapitre: chapter };
@@ -126,7 +131,8 @@ export default function ExerciseAnalyzer({ chapter, user, showToast, onXPUpdate 
       const data = await exerciseAPI.analyze(payload);
       const parsed = parseAnalysis(cleanMath(data.reply));
       setResult(parsed);
-      setExercises(parsed.exercises.map(ex => ({ ...ex })));
+      setExercises([]); // Les anciens QCM corrigés côté client ne donnent plus de XP.\n      setQuizLoading(true);
+      try {\n        const quiz = await exerciseAPI.createQuiz(chapter, payload.exerciseText?.slice(0, 8000));\n        setServerQuiz({ ...quiz, selected: null, feedback: null });\n      } catch (quizErr) {\n        setQuizError(quizErr.message || "Impossible de générer le QCM.");\n      } finally {\n        setQuizLoading(false);\n      }
 
     } catch (err) {
       if (err.message.includes("422") || err.message.includes("fallback")) {
@@ -141,22 +147,18 @@ export default function ExerciseAnalyzer({ chapter, user, showToast, onXPUpdate 
     }
   };
 
-  // ── Répondre à un exercice QCM ────────────────────────────────────────────
-  const selectOption = async (exIdx, letter) => {
-    const ex = exercises[exIdx];
-    if (ex.answered) return;
-    const isCorrect = ex.options.find(o => o.letter === letter)?.correct || false;
-
-    setExercises(prev => prev.map((e, i) =>
-      i === exIdx ? { ...e, answered: true, selectedLetter: letter } : e
-    ));
-
+  // Le QCM dédié est corrigé et crédité par le serveur, jamais par le navigateur.
+  const selectServerQuizOption = async (letter) => {
+    if (!serverQuiz || serverQuiz.feedback) return;
+    setServerQuiz(previous => ({ ...previous, selected: letter }));
     try {
-      const r = await progressionAPI.logExercice(chapter, isCorrect);
-      if (onXPUpdate) onXPUpdate(r.xp, r.niveau);
-      showToast(r.message);
-    } catch {
-      showToast(isCorrect ? "Bonne réponse ! +20 XP 🎉" : "Pas tout à fait ! +5 XP 💪");
+      const response = await exerciseAPI.answerQuiz(serverQuiz.quizId, letter);
+      setServerQuiz(previous => ({ ...previous, feedback: response }));
+      if (response.totalXP !== undefined && onXPUpdate) onXPUpdate(response.totalXP, response.niveau);
+      showToast(response.correct ? `Bonne réponse ! +${response.xp} XP 🎉` : `Pas tout à fait. +${response.xp} XP 💪`);
+    } catch (err) {
+      setServerQuiz(previous => ({ ...previous, selected: null }));
+      showToast(`❌ ${err.message}`);
     }
   };
 
@@ -324,30 +326,43 @@ export default function ExerciseAnalyzer({ chapter, user, showToast, onXPUpdate 
             </div>
           )}
 
-          {/* Exercices d'entraînement */}
-          {exercises.length > 0 && (
-            <div className="ea-section entrainement">
-              <div className="ea-section-label">🎯 Entraîne-toi !</div>
-              <div className="ea-exercises">
-                {exercises.map((ex, idx) => (
-                  <ExerciseCard
-                    key={ex.id}
-                    exercise={ex}
-                    index={idx}
-                    onSelect={(letter) => selectOption(idx, letter)}
-                  />
-                ))}
+          {/* QCM validé et corrigé côté serveur */}
+          <div className="ea-section entrainement">
+            <div className="ea-section-label">🎯 Entraîne-toi !</div>
+            {quizLoading && <div className="ea-section-content">Préparation d’un QCM personnalisé…</div>}
+            {quizError && <div className="ea-section-content">{quizError}</div>}
+            {serverQuiz && (
+              <div className={`ea-ex-card ${serverQuiz.feedback ? "answered" : ""}`}>
+                <div className="ea-ex-num">{serverQuiz.chapitre}</div>
+                <p className="ea-ex-enonce">{serverQuiz.question}</p>
+                <div className="ea-ex-options">
+                  {serverQuiz.options.map(option => {
+                    const feedback = serverQuiz.feedback;
+                    const state = feedback
+                      ? option.letter === feedback.correctOption
+                        ? "correct-show"
+                        : option.letter === serverQuiz.selected ? "wrong" : ""
+                      : serverQuiz.selected === option.letter ? "selected" : "";
+                    return (
+                      <button key={option.letter} className={`ea-ex-opt ${state}`}
+                        onClick={() => selectServerQuizOption(option.letter)}
+                        disabled={Boolean(feedback) || Boolean(serverQuiz.selected)}>
+                        <span className={`ea-ex-badge ${state}`}>{option.letter}</span>
+                        <span className="ea-ex-opt-text">{option.text}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {serverQuiz.feedback && (
+                  <div className={`ea-ex-feedback ${serverQuiz.feedback.correct ? "ok" : "ko"}`}>
+                    {serverQuiz.feedback.correct ? "✅ Bonne réponse !" : `❌ Bonne réponse : ${serverQuiz.feedback.correctOption}`}
+                    <p>{serverQuiz.feedback.explanation}</p>
+                    <strong>+{serverQuiz.feedback.xp} XP</strong>
+                  </div>
+                )}
               </div>
-            </div>
-          )}
-
-          {/* Fallback si parsing a échoué */}
-          {exercises.length === 0 && result.sections.entrainement && (
-            <div className="ea-section entrainement">
-              <div className="ea-section-label">🎯 Entraîne-toi !</div>
-              <div className="ea-section-content">{result.sections.entrainement}</div>
-            </div>
-          )}
+            )}
+          </div>
 
           {/* Fallback brut si aucune section détectée */}
           {!result.sections.analyse && !result.sections.explication && (
