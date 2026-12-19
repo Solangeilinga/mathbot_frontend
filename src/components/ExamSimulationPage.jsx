@@ -93,19 +93,22 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
     })();
   }, [chapter, session]);
 
-  // Timer
+  // Timer : un timeout par seconde évite les callbacks périmés et les effets
+  // de bord dans un updater React (qui peut être appelé plusieurs fois en dev).
+  const doSubmitRef = useRef(null);
   useEffect(() => {
     if (!subject || phase !== "exam") return;
-    timerRef.current = setInterval(() => {
-      setTimeLeft(p => {
-        if (p <= 1) { clearInterval(timerRef.current); doSubmit(); return 0; }
-        return p - 1;
-      });
+    if (timeLeft <= 0) {
+      doSubmitRef.current?.(true);
+      return;
+    }
+    timerRef.current = setTimeout(() => {
+      setTimeLeft(previous => Math.max(0, previous - 1));
     }, 1000);
-    return () => clearInterval(timerRef.current);
-  }, [subject, phase]); // eslint-disable-line
+    return () => clearTimeout(timerRef.current);
+  }, [subject, phase, timeLeft]);
 
-  const doSubmit = useCallback(async () => {
+  const doSubmit = useCallback(async (timeExpired = false) => {
     if (submitted.current) return;
     submitted.current = true;
     clearInterval(timerRef.current);
@@ -117,7 +120,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
         skipped:    !answers[q.id],
       }));
       const answered = detail.filter(d => !d.skipped).length;
-      setResults({ detail, answered, total: questions.length });
+      setResults({ detail, answered, total: questions.length, timeExpired });
       setPhase("results");
 
       if (subject && answered > 0) {
@@ -145,11 +148,17 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
         await examAPI.logResults(chapter, r.note, 20, timeLeft);
       } catch { showToast("❌ Erreur correction IA"); }
       finally { setAiCorrecting(false); }
+    } else if (timeExpired) {
+      // Le temps est écoulé : afficher un résultat même si aucune réponse n'a été saisie.
+      setResults({ freeText: true, answered: 0, total: 1, timeExpired: true });
+      setPhase("results");
     } else {
       showToast("⚠️ Réponds à au moins une question");
       submitted.current = false;
     }
   }, [questions, answers, freeText, subject, chapter, timeLeft, showToast]);
+
+  doSubmitRef.current = doSubmit;
 
   const selectAnswer = useCallback((qId, letter) => {
     setAnswers(p => ({ ...p, [qId]: letter }));
