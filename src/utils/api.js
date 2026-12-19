@@ -192,3 +192,19 @@ export const exerciseAPI = {
       body: JSON.stringify({ imageBase64, imageType, exerciseText, chapitre }),
     }),
 };
+
+
+// ─── Administration ──────────────────────────────────────────────────────────
+export const adminAPI = {
+  overview: () => apiFetch("/admin/overview"),
+  users: ({ page = 1, limit = 20, search = "" } = {}) =>
+    apiFetch(`/admin/users?page=${page}&limit=${limit}&search=${encodeURIComponent(search)}`),
+  payments: () => apiFetch("/admin/payments"),
+  aiUsage: () => apiFetch("/admin/ai-usage"),
+  auditLogs: () => apiFetch("/admin/audit-logs"),
+  learning: () => apiFetch("/admin/learning"),
+  updateUserStatus: (id, status) =>
+    apiFetch(`/admin/users/${encodeURIComponent(id)}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),
+  updateUserRole: (id, role) =>
+    apiFetch(`/admin/users/${encodeURIComponent(id)}/role`, { method: "PATCH", body: JSON.stringify({ role }) }),
+};
