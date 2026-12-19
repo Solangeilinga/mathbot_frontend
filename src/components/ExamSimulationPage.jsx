@@ -60,6 +60,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState(null);
   const [subject, setSubject]     = useState(null);
+  const [attemptId, setAttemptId] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers]     = useState({});
   const [currentQ, setCurrentQ]   = useState(0);
@@ -80,7 +81,9 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
         setLoading(true);
         setError(null);
         const data = await subjectAPI.getSubject(session, chapter);
+        const attempt = await examAPI.startAttempt(data.id, "annale");
         setSubject(data);
+        setAttemptId(attempt.attemptId);
         setQuestions(parseSujet(data.sujet));
       } catch {
         setError(
@@ -123,31 +126,37 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
       setResults({ detail, answered, total: questions.length, timeExpired });
       setPhase("results");
 
-      if (subject && answered > 0) {
+      if (subject && attemptId) {
         setAiCorrecting(true);
-        const synthAnswers = detail.map(d => {
-          if (d.skipped) return `Q${d.q.id} (${d.q.numStr}): Non répondu`;
+        const submittedAnswers = detail.map(d => {
+          if (d.skipped) return `Question ${d.q.numStr} : Non répondue.`;
           const opt = d.q.options.find(o => o.letter === d.userLetter);
-          return `Q${d.q.id} (${d.q.numStr}): ${d.userLetter}. ${opt?.text || ""}`;
-        }).join("\n");
+          return `Question ${d.q.numStr} : réponse ${d.userLetter}. ${opt?.text || ""}`;
+        }).join("\\n") || "Aucune réponse fournie.";
         try {
-          const r = await subjectAPI.correctSubject(subject.sujet, synthAnswers);
+          const r = await examAPI.submitAttempt(attemptId, submittedAnswers);
           setAiNote(r);
-          await examAPI.logResults(chapter, r.note, 20, timeLeft);
-        } catch { /* silencieux */ }
-        finally { setAiCorrecting(false); }
+        } catch (err) {
+          setAiNote({ error: err.message });
+          showToast(`❌ ${err.message}`);
+        } finally {
+          setAiCorrecting(false);
+        }
       }
 
-    } else if (freeText.trim() && subject) {
+    } else if (subject && attemptId) {
       setPhase("results");
-      setResults({ freeText: true, answered: 1, total: 1 });
+      setResults({ freeText: true, answered: freeText.trim() ? 1 : 0, total: 1, timeExpired });
       setAiCorrecting(true);
       try {
-        const r = await subjectAPI.correctSubject(subject.sujet, freeText);
+        const r = await examAPI.submitAttempt(attemptId, freeText.trim() || "Aucune réponse fournie.");
         setAiNote(r);
-        await examAPI.logResults(chapter, r.note, 20, timeLeft);
-      } catch { showToast("❌ Erreur correction IA"); }
-      finally { setAiCorrecting(false); }
+      } catch (err) {
+        setAiNote({ error: err.message });
+        showToast(`❌ ${err.message}`);
+      } finally {
+        setAiCorrecting(false);
+      }
     } else if (timeExpired) {
       // Le temps est écoulé : afficher un résultat même si aucune réponse n'a été saisie.
       setResults({ freeText: true, answered: 0, total: 1, timeExpired: true });
@@ -193,10 +202,16 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
         results={results}
         aiNote={aiNote}
         aiCorrecting={aiCorrecting}
-        onRetry={() => {
-          submitted.current = false;
-          setPhase("exam"); setResults(null); setAiNote(null);
-          setAnswers({}); setCurrentQ(0); setTimeLeft(EXAM_DURATION); setFreeText("");
+        onRetry={async () => {
+          try {
+            const nextAttempt = await examAPI.startAttempt(subject.id, "annale");
+            setAttemptId(nextAttempt.attemptId);
+            submitted.current = false;
+            setPhase("exam"); setResults(null); setAiNote(null);
+            setAnswers({}); setCurrentQ(0); setTimeLeft(EXAM_DURATION); setFreeText("");
+          } catch (err) {
+            showToast(`❌ ${err.message}`);
+          }
         }}
         onExit={onExit}
       />
@@ -363,6 +378,10 @@ function ResultsPage({ results, aiNote, aiCorrecting, onRetry, onExit }) {
   return (
     <div className="results-page">
       <div className="results-inner">
+
+        {aiNote?.error && <div className="results-error">La correction n’a pas abouti : {aiNote.error}</div>}
+        {aiNote?.correction && <div className="ea-section solution"><div className="ea-section-label">Correction détaillée</div><div className="ea-section-content">{aiNote.correction}</div></div>}
+        {aiNote?.verified && <div className="results-verification">Résultat vérifié par le serveur · +{aiNote.xpGagne} XP</div>}
 
         {/* Score */}
         <div className="results-score-card">
