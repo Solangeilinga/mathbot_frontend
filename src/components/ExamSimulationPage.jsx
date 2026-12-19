@@ -98,13 +98,18 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
   useEffect(() => {
     if (!subject || phase !== "exam") return;
     timerRef.current = setInterval(() => {
-      setTimeLeft(p => {
-        if (p <= 1) {
+      setTimeLeft(previous => {
+        if (previous <= 1) return 0;
+        return previous - 1;
+      });
+      // Keep side effects outside the state updater (React may invoke it more than once).
+      setTimeLeft(current => {
+        if (current <= 1) {
           clearInterval(timerRef.current);
           doSubmitRef.current?.(true);
           return 0;
         }
-        return p - 1;
+        return current;
       });
     }, 1000);
     return () => clearInterval(timerRef.current);
