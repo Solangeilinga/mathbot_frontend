@@ -131,8 +131,16 @@ export default function ExerciseAnalyzer({ chapter, user, showToast, onXPUpdate 
       const data = await exerciseAPI.analyze(payload);
       const parsed = parseAnalysis(cleanMath(data.reply));
       setResult(parsed);
-      setExercises([]); // Les anciens QCM corrigés côté client ne donnent plus de XP.\n      setQuizLoading(true);
-      try {\n        const quiz = await exerciseAPI.createQuiz(chapter, payload.exerciseText?.slice(0, 8000));\n        setServerQuiz({ ...quiz, selected: null, feedback: null });\n      } catch (quizErr) {\n        setQuizError(quizErr.message || "Impossible de générer le QCM.");\n      } finally {\n        setQuizLoading(false);\n      }
+      setExercises([]); // Les anciens QCM corrigés côté client ne donnent plus de XP.
+      setQuizLoading(true);
+      try {
+        const quiz = await exerciseAPI.createQuiz(chapter, payload.exerciseText?.slice(0, 8000));
+        setServerQuiz({ ...quiz, selected: null, feedback: null });
+      } catch (quizErr) {
+        setQuizError(quizErr.message || "Impossible de générer le QCM.");
+      } finally {
+        setQuizLoading(false);
+      }
 
     } catch (err) {
       if (err.message.includes("422") || err.message.includes("fallback")) {
