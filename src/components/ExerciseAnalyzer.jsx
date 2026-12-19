@@ -134,7 +134,8 @@ export default function ExerciseAnalyzer({ chapter, user, showToast, onXPUpdate 
       setExercises([]); // Les anciens QCM corrigés côté client ne donnent plus de XP.
       setQuizLoading(true);
       try {
-        const quizSource = payload.exerciseText || data.reply || "";\n        const quiz = await exerciseAPI.createQuiz(chapter, quizSource.slice(0, 8000));
+        const quizSource = payload.exerciseText || data.reply || "";
+        const quiz = await exerciseAPI.createQuiz(chapter, quizSource.slice(0, 8000));
         setServerQuiz({ ...quiz, selected: null, feedback: null });
       } catch (quizErr) {
         setQuizError(quizErr.message || "Impossible de générer le QCM.");
