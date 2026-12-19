@@ -382,7 +382,6 @@ function ResultsPage({ results, aiNote, aiCorrecting, onRetry, onExit }) {
       <div className="results-inner">
 
         {aiNote?.error && <div className="results-error">La correction n’a pas abouti : {aiNote.error}</div>}
-        {aiNote?.correction && <div className="ea-section solution"><div className="ea-section-label">Correction détaillée</div><div className="ea-section-content">{aiNote.correction}</div></div>}
         {aiNote?.verified && <div className="results-verification">Résultat vérifié par le serveur · +{aiNote.xpGagne} XP</div>}
 
         {/* Score */}
@@ -455,7 +454,7 @@ function ResultsPage({ results, aiNote, aiCorrecting, onRetry, onExit }) {
           </div>
         )}
 
-        {aiNote && !aiCorrecting && (
+        {aiNote?.correction && !aiCorrecting && (
           <div className="results-section">
             <h3 className="results-section-title">🦉 Correction de MathBot</h3>
             <div className="ai-correction-card">
