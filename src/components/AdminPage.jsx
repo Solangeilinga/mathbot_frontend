@@ -14,7 +14,7 @@ const number = value => new Intl.NumberFormat("fr-FR").format(Number(value || 0)
 const money = value => `${number(value)} FCFA`;
 
 export default function AdminPage({ user, showToast }) {
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState(user.role === "support" ? "users" : "overview");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
