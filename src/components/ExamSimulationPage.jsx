@@ -167,7 +167,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
       showToast("⚠️ Réponds à au moins une question");
       submitted.current = false;
     }
-  }, [questions, answers, freeText, subject, attemptId, chapter, timeLeft, showToast]);
+  }, [questions, answers, freeText, subject, attemptId, chapter, timeLeft, showToast, onXPUpdate]);
 
   doSubmitRef.current = doSubmit;
 
