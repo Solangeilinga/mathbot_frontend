@@ -55,7 +55,7 @@ const fmt = s => {
   return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}`;
 };
 
-export default function ExamSimulationPage({ chapter, session = "2025", onExit, showToast }) {
+export default function ExamSimulationPage({ chapter, session = "2025", onExit, showToast, onXPUpdate }) {
   const [timeLeft, setTimeLeft]   = useState(EXAM_DURATION);
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState(null);
@@ -136,6 +136,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
         try {
           const r = await examAPI.submitAttempt(attemptId, submittedAnswers);
           setAiNote(r);
+          if (r.verified && onXPUpdate) onXPUpdate(r.totalXP, r.niveau);
         } catch (err) {
           setAiNote({ error: err.message });
           showToast(`❌ ${err.message}`);
@@ -151,6 +152,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
       try {
         const r = await examAPI.submitAttempt(attemptId, freeText.trim() || "Aucune réponse fournie.");
         setAiNote(r);
+        if (r.verified && onXPUpdate) onXPUpdate(r.totalXP, r.niveau);
       } catch (err) {
         setAiNote({ error: err.message });
         showToast(`❌ ${err.message}`);
