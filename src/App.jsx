@@ -92,6 +92,7 @@ export default function App() {
             onExit={exitExam}
             showToast={showToast}
             user={user}
+            onXPUpdate={handleXPUpdate}
           />
         )}
       </main>
