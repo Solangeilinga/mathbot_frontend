@@ -93,27 +93,20 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
     })();
   }, [chapter, session]);
 
-  // Timer : utilise toujours la dernière version de doSubmit (answers à jour).
+  // Timer : un timeout par seconde évite les callbacks périmés et les effets
+  // de bord dans un updater React (qui peut être appelé plusieurs fois en dev).
   const doSubmitRef = useRef(null);
   useEffect(() => {
     if (!subject || phase !== "exam") return;
-    timerRef.current = setInterval(() => {
-      setTimeLeft(previous => {
-        if (previous <= 1) return 0;
-        return previous - 1;
-      });
-      // Keep side effects outside the state updater (React may invoke it more than once).
-      setTimeLeft(current => {
-        if (current <= 1) {
-          clearInterval(timerRef.current);
-          doSubmitRef.current?.(true);
-          return 0;
-        }
-        return current;
-      });
+    if (timeLeft <= 0) {
+      doSubmitRef.current?.(true);
+      return;
+    }
+    timerRef.current = setTimeout(() => {
+      setTimeLeft(previous => Math.max(0, previous - 1));
     }, 1000);
-    return () => clearInterval(timerRef.current);
-  }, [subject, phase]);
+    return () => clearTimeout(timerRef.current);
+  }, [subject, phase, timeLeft]);
 
   const doSubmit = useCallback(async (timeExpired = false) => {
     if (submitted.current) return;
