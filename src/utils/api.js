@@ -151,8 +151,17 @@ export const memoryAPI = {
 
 // ─── Examen ───────────────────────────────────────────────────────────────────
 export const examAPI = {
-  logResults: (chapitre, score, total, temps) =>
-    apiFetch("/exam/results", { method: "POST", body: JSON.stringify({ chapitre, score, total, temps }) }),
+  startAttempt: (subjectId, mode = "annale") =>
+    apiFetch("/exam/attempts", { method: "POST", body: JSON.stringify({ subjectId, mode }) }),
+  submitAttempt: (attemptId, answers) =>
+    apiFetch(`/exam/attempts/${encodeURIComponent(attemptId)}/submit`, {
+      method: "POST",
+      body: JSON.stringify({ answers }),
+    }),
+  startDemo: (subjectId) =>
+    apiFetch("/exam/demo/start", { method: "POST", body: JSON.stringify({ subjectId }) }),
+  completeDemo: (payload) =>
+    apiFetch("/exam/demo/complete", { method: "POST", body: JSON.stringify(payload) }),
   getHistory: (chapitre) =>
     apiFetch(chapitre ? `/exam/history/${encodeURIComponent(chapitre)}` : "/exam/history"),
   getStats: (chapitre) => apiFetch(`/exam/stats/${encodeURIComponent(chapitre)}`),
@@ -170,6 +179,13 @@ export const subjectAPI = {
 
 // ─── Analyse d'exercice ───────────────────────────────────────────────────────
 export const exerciseAPI = {
+  createQuiz: (chapitre, exerciseText) =>
+    apiFetch("/exercise/quiz", { method: "POST", body: JSON.stringify({ chapitre, exerciseText }) }),
+  answerQuiz: (quizId, option) =>
+    apiFetch(`/exercise/quiz/${encodeURIComponent(quizId)}/answer`, {
+      method: "POST",
+      body: JSON.stringify({ option }),
+    }),
   analyze: ({ imageBase64, imageType, exerciseText, chapitre }) =>
     apiFetch("/exercise/analyze", {
       method: "POST",
