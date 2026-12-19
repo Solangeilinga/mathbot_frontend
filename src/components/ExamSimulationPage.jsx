@@ -85,11 +85,8 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
         setSubject(data);
         setAttemptId(attempt.attemptId);
         setQuestions(parseSujet(data.sujet));
-      } catch {
-        setError(
-          `Le sujet BEPC ${session} n'est pas encore disponible. ` +
-          `Les sujets 2025, 2023, 2022 et 2021 sont actifs — reviens aux annales et essaie l'un d'eux.`
-        );
+      } catch (err) {
+        setError(err.message || `Impossible de charger le sujet BEPC ${session}.`);
       } finally {
         setLoading(false);
       }
