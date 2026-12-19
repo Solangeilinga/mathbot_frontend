@@ -114,7 +114,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
   const doSubmit = useCallback(async (timeExpired = false) => {
     if (submitted.current) return;
     submitted.current = true;
-    clearInterval(timerRef.current);
+    clearTimeout(timerRef.current);
 
     if (questions.length > 0) {
       const detail = questions.map(q => ({
@@ -132,7 +132,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
           if (d.skipped) return `Question ${d.q.numStr} : Non répondue.`;
           const opt = d.q.options.find(o => o.letter === d.userLetter);
           return `Question ${d.q.numStr} : réponse ${d.userLetter}. ${opt?.text || ""}`;
-        }).join("\\n") || "Aucune réponse fournie.";
+        }).join("\n") || "Aucune réponse fournie.";
         try {
           const r = await examAPI.submitAttempt(attemptId, submittedAnswers);
           setAiNote(r);
@@ -165,7 +165,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
       showToast("⚠️ Réponds à au moins une question");
       submitted.current = false;
     }
-  }, [questions, answers, freeText, subject, chapter, timeLeft, showToast]);
+  }, [questions, answers, freeText, subject, attemptId, chapter, timeLeft, showToast]);
 
   doSubmitRef.current = doSubmit;
 
