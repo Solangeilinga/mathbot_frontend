@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import VoiceButton from "./VoiceButton";
 import SpeakButton from "./SpeakButton";
-import { chatAPI, progressionAPI } from "../utils/api";
+import { chatAPI } from "../utils/api";
 import { speakText } from "../utils/tts";
 import { cleanMath } from "../utils/math";
 import { renderInline } from "./RichText";
@@ -214,18 +214,15 @@ export default function ChatArea({ chapter, onXPUpdate, showToast, user, onTalki
   };
 
   // ── Réponse QCM ──────────────────────────────────────────────────────────
-  const selectOption = async (msgId, optionLabel, isCorrect) => {
+  const selectOption = async (msgId, optionLabel) => {
     setMessages(prev => prev.map(m => m.id === msgId ? { ...m, answered: true } : m));
     appendMessage({ role: "user", type: "text", content: `Ma réponse : ${optionLabel}` });
-    try {
-      const r = await progressionAPI.logExercice(chapter, isCorrect);
-      if (onXPUpdate) onXPUpdate(r.xp, r.niveau);
-      showToast(r.message);
-    } catch { showToast("Impossible de valider cette réponse pour le moment. Aucun XP attribué."); }
-    const prompt = isCorrect
-      ? `${prenom ? prenom + ", b" : "B"}onne réponse "${optionLabel}" ! Explique pourquoi pas-à-pas, puis propose un exercice plus difficile.`
-      : `Réponse "${optionLabel}" incorrecte${prenom ? " " + prenom : ""}. Explique gentiment l'erreur, donne la correction pas-à-pas et encourage.`;
-    await callAI(prompt);
+    // Les QCM libres du chat sont générés dans une réponse IA et ne disposent
+    // pas d'une clé de correction vérifiée par le serveur. Ne jamais attribuer
+    // d'XP à partir du booléen "correct" transmis par le navigateur.
+    await callAI(
+      `Évalue ma réponse "${optionLabel}" au QCM précédent. Reprends l'énoncé et les choix, vérifie toi-même le raisonnement mathématique, puis indique si ma réponse est correcte. Explique la solution étape par étape et encourage-moi. Ce QCM libre du chat ne rapporte pas de XP.`
+    );
   };
 
   const handleKey = e => {
