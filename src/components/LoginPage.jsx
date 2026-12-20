@@ -26,7 +26,7 @@ export default function LoginPage({ onLogin, onRegister, error, loading }) {
             </div>
           )}
           <div className="login-field"><label className="login-label">Email</label><input className="login-input" type="email" placeholder="issouf@exemple.bf" value={form.email} onChange={set("email")} required /></div>
-          <div className="login-field"><label className="login-label">Mot de passe</label><input className="login-input" type="password" placeholder="••••••••" value={form.password} onChange={set("password")} required minLength={6}/></div>
+          <div className="login-field"><label className="login-label">Mot de passe</label><input className="login-input" type="password" placeholder="••••••••" value={form.password} onChange={set("password")} required minLength={tab==="register" ? 8 : 1}/></div>
           {error && <div className="login-error">{error}</div>}
           <button className="login-submit" type="submit" disabled={loading}>{loading?"Chargement...":tab==="login"?"Se connecter →":"Créer mon compte →"}</button>
         </form>
