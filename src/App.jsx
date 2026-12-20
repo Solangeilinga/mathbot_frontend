@@ -6,6 +6,7 @@ import SessionPage from "./components/SessionPage";
 import AnnalesPage from "./components/AnnalesPage";
 import ExamSimulationPage from "./components/ExamSimulationPage";
 import LoginPage from "./components/LoginPage";
+import AdminPage from "./components/AdminPage";
 import Toast from "./components/Toast";
 import { useToast } from "./hooks/useToast";
 import { useProgression } from "./hooks/useProgression";
@@ -55,7 +56,7 @@ export default function App() {
 
   return (
     <div className="app-root">
-      <Nav activePage={activePage} setActivePage={setActivePage} />
+      <Nav activePage={activePage} setActivePage={setActivePage} user={user} />
       <Header xp={user.xp} user={user} onLogout={logout} />
       <main className="main-content">
         {activePage === "dashboard" && (
@@ -85,6 +86,9 @@ export default function App() {
             chapitres={chapitres}
           />
         )}
+        {activePage === "admin" && ["super_admin", "admin", "support"].includes(user.role) && (
+          <AdminPage user={user} showToast={showToast} />
+        )}
         {activePage === "exam" && (
           <ExamSimulationPage
             chapter={currentChapter}
@@ -92,6 +96,7 @@ export default function App() {
             onExit={exitExam}
             showToast={showToast}
             user={user}
+            onXPUpdate={handleXPUpdate}
           />
         )}
       </main>

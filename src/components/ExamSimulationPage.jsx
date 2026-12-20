@@ -55,11 +55,12 @@ const fmt = s => {
   return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}`;
 };
 
-export default function ExamSimulationPage({ chapter, session = "2025", onExit, showToast }) {
+export default function ExamSimulationPage({ chapter, session = "2025", onExit, showToast, onXPUpdate }) {
   const [timeLeft, setTimeLeft]   = useState(EXAM_DURATION);
   const [loading, setLoading]     = useState(true);
   const [error, setError]         = useState(null);
   const [subject, setSubject]     = useState(null);
+  const [attemptId, setAttemptId] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers]     = useState({});
   const [currentQ, setCurrentQ]   = useState(0);
@@ -80,13 +81,12 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
         setLoading(true);
         setError(null);
         const data = await subjectAPI.getSubject(session, chapter);
+        const attempt = await examAPI.startAttempt(data.id, "annale");
         setSubject(data);
+        setAttemptId(attempt.attemptId);
         setQuestions(parseSujet(data.sujet));
-      } catch {
-        setError(
-          `Le sujet BEPC ${session} n'est pas encore disponible. ` +
-          `Les sujets 2025, 2023, 2022 et 2021 sont actifs — reviens aux annales et essaie l'un d'eux.`
-        );
+      } catch (err) {
+        setError(err.message || `Impossible de charger le sujet BEPC ${session}.`);
       } finally {
         setLoading(false);
       }
@@ -111,7 +111,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
   const doSubmit = useCallback(async (timeExpired = false) => {
     if (submitted.current) return;
     submitted.current = true;
-    clearInterval(timerRef.current);
+    clearTimeout(timerRef.current);
 
     if (questions.length > 0) {
       const detail = questions.map(q => ({
@@ -123,31 +123,45 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
       setResults({ detail, answered, total: questions.length, timeExpired });
       setPhase("results");
 
-      if (subject && answered > 0) {
+      if (subject && attemptId && answered > 0) {
         setAiCorrecting(true);
-        const synthAnswers = detail.map(d => {
-          if (d.skipped) return `Q${d.q.id} (${d.q.numStr}): Non répondu`;
+        const submittedAnswers = detail.map(d => {
+          if (d.skipped) return `Question ${d.q.numStr} : Non répondue.`;
           const opt = d.q.options.find(o => o.letter === d.userLetter);
-          return `Q${d.q.id} (${d.q.numStr}): ${d.userLetter}. ${opt?.text || ""}`;
-        }).join("\n");
+          return `Question ${d.q.numStr} : réponse ${d.userLetter}. ${opt?.text || ""}`;
+        }).join("\n") || "Aucune réponse fournie.";
         try {
-          const r = await subjectAPI.correctSubject(subject.sujet, synthAnswers);
+          const r = await examAPI.submitAttempt(attemptId, submittedAnswers);
           setAiNote(r);
-          await examAPI.logResults(chapter, r.note, 20, timeLeft);
-        } catch { /* silencieux */ }
-        finally { setAiCorrecting(false); }
+          if (r.verified && onXPUpdate) onXPUpdate(r.totalXP, r.niveau);
+        } catch (err) {
+          setAiNote({ error: err.message });
+          showToast(`❌ ${err.message}`);
+        } finally {
+          setAiCorrecting(false);
+        }
+      } else {
+        setAiNote({ notice: "Aucune réponse n'a été soumise. Aucun résultat ni XP n'a été attribué." });
       }
 
-    } else if (freeText.trim() && subject) {
+    } else if (subject && attemptId) {
       setPhase("results");
-      setResults({ freeText: true, answered: 1, total: 1 });
+      setResults({ freeText: true, answered: freeText.trim() ? 1 : 0, total: 1, timeExpired });
+      if (!freeText.trim()) {
+        setAiNote({ notice: "Aucune réponse n'a été soumise. Aucun résultat ni XP n'a été attribué." });
+        return;
+      }
       setAiCorrecting(true);
       try {
-        const r = await subjectAPI.correctSubject(subject.sujet, freeText);
+        const r = await examAPI.submitAttempt(attemptId, freeText.trim());
         setAiNote(r);
-        await examAPI.logResults(chapter, r.note, 20, timeLeft);
-      } catch { showToast("❌ Erreur correction IA"); }
-      finally { setAiCorrecting(false); }
+        if (r.verified && onXPUpdate) onXPUpdate(r.totalXP, r.niveau);
+      } catch (err) {
+        setAiNote({ error: err.message });
+        showToast(`❌ ${err.message}`);
+      } finally {
+        setAiCorrecting(false);
+      }
     } else if (timeExpired) {
       // Le temps est écoulé : afficher un résultat même si aucune réponse n'a été saisie.
       setResults({ freeText: true, answered: 0, total: 1, timeExpired: true });
@@ -156,7 +170,7 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
       showToast("⚠️ Réponds à au moins une question");
       submitted.current = false;
     }
-  }, [questions, answers, freeText, subject, chapter, timeLeft, showToast]);
+  }, [questions, answers, freeText, subject, attemptId, chapter, timeLeft, showToast, onXPUpdate]);
 
   doSubmitRef.current = doSubmit;
 
@@ -193,10 +207,16 @@ export default function ExamSimulationPage({ chapter, session = "2025", onExit, 
         results={results}
         aiNote={aiNote}
         aiCorrecting={aiCorrecting}
-        onRetry={() => {
-          submitted.current = false;
-          setPhase("exam"); setResults(null); setAiNote(null);
-          setAnswers({}); setCurrentQ(0); setTimeLeft(EXAM_DURATION); setFreeText("");
+        onRetry={async () => {
+          try {
+            const nextAttempt = await examAPI.startAttempt(subject.id, "annale");
+            setAttemptId(nextAttempt.attemptId);
+            submitted.current = false;
+            setPhase("exam"); setResults(null); setAiNote(null);
+            setAnswers({}); setCurrentQ(0); setTimeLeft(EXAM_DURATION); setFreeText("");
+          } catch (err) {
+            showToast(`❌ ${err.message}`);
+          }
         }}
         onExit={onExit}
       />
@@ -364,6 +384,10 @@ function ResultsPage({ results, aiNote, aiCorrecting, onRetry, onExit }) {
     <div className="results-page">
       <div className="results-inner">
 
+        {aiNote?.error && <div className="results-error">La correction n’a pas abouti : {aiNote.error}</div>}
+        {aiNote?.notice && <div className="results-error">{aiNote.notice}</div>}
+        {aiNote?.verified && <div className="results-verification">Résultat vérifié par le serveur · +{aiNote.xpGagne} XP</div>}
+
         {/* Score */}
         <div className="results-score-card">
           <div className="rsc-left">
@@ -434,7 +458,7 @@ function ResultsPage({ results, aiNote, aiCorrecting, onRetry, onExit }) {
           </div>
         )}
 
-        {aiNote && !aiCorrecting && (
+        {aiNote?.correction && !aiCorrecting && (
           <div className="results-section">
             <h3 className="results-section-title">🦉 Correction de MathBot</h3>
             <div className="ai-correction-card">
